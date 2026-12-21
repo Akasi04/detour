@@ -110,7 +110,7 @@ function drawRoute(fit) {
   for (const v of cur.vias || []) { L.circleMarker([v.lat, v.lon], { radius: 7, className: 'via', interactive: false }).addTo(lay.marks); label([v.lat, v.lon], v.name).addTo(lay.marks); }
   if (fit) {
     const top = ($('#rcard').hidden ? $('#wcard').offsetHeight : $('#rcard').offsetHeight) + 90;
-    map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [24, top], paddingBottomRight: [24, 30], maxZoom: 17 });
+    map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [24, top], paddingBottomRight: [70, isFull() ? $('#fullbar').offsetHeight + 130 : 30], maxZoom: 17 });
   }
 }
 /* ---------- you on the map: a dot, or an arrow once Detour knows which way you're heading ---------- */
@@ -315,7 +315,7 @@ function routePois(path) {
 function render(fit) {
   cur.st = O.stats(graph, cur.path, walkedSet());
   cur.pois = prefs.dog ? routePois(cur.path) : null;
-  drawCard(); drawSum(); drawRoute(fit);
+  drawCard(); drawSum(); drawRoute(fit); drawFullbar();
 }
 
 /* ---------- route card and summary ---------- */
@@ -508,7 +508,7 @@ function beginWalk(preview) {
   $('#controls').hidden = true; $('#walking').hidden = false; $('#sum').hidden = true; $('#rcard').hidden = true; $('#pills').hidden = true; $('#wcard').hidden = false;
   $('#voice').checked = S0().voice;
   $('#gpsnote').textContent = preview ? 'Preview: Detour walks the route for you, quickly, so you can see how it works.' : 'Keep Detour open while you walk. Your screen stays on.';
-  updateGoHome(); drawSafe(); keepAwake();
+  updateGoHome(); drawSafe(); keepAwake(); drawFullbar();
   speak(preview ? 'Preview starting.' : 'Starting your walk. ' + (nav.steps[1] ? nav.steps[1].t : ''));
   window.scrollTo(0, 0); map.invalidateSize();
   if (preview) {
@@ -549,6 +549,7 @@ function onPos(p, sim) {
   const dist = nav.progress, total = nav.total, hide = cur.mystery && !cur.revealed;
   $('#wk').textContent = ((nav.done + dist) / 1000).toFixed(1) + ' km';
   $('#wkt').textContent = 'of ' + km(nav.done + total);
+  { const f = $('#fbk'); if (f) { f.textContent = $('#wk').textContent; $('#fbt').textContent = $('#wkt').textContent; } }
   $('#prog').style.width = Math.min(100, (dist / total) * 100).toFixed(1) + '%';
   let si = nav.steps.findIndex((s) => s.d > dist + 3); if (si < 0) si = nav.steps.length - 1;
   const s = nav.steps[si], to = Math.max(0, s.d - dist), left = km(Math.max(0, total - dist)) + ' to go';
@@ -612,7 +613,7 @@ function endWalkUi() {
   try { wakeLock && wakeLock.release(); } catch {} wakeLock = null;
   document.body.classList.remove('walking');
   $('#controls').hidden = false; $('#walking').hidden = true; $('#sum').hidden = false; $('#pills').hidden = false; $('#wcard').hidden = true; $('#offroute').hidden = true; $('#wcard').classList.remove('warn');
-  map.invalidateSize();
+  map.invalidateSize(); drawFullbar();
 }
 function finishWalk(arrived) {
   if (!nav) return;
@@ -652,6 +653,42 @@ $('#stop').onclick = () => {
   openSheet(`<h2>End this walk?</h2><p>Detour will save what you've walked so far.</p><div class="row2"><button class="btn" data-close>Keep walking</button><button class="btn go" id="endw">End walk</button></div>`);
   $('#endw').onclick = () => { closeSheet(); finishWalk(false); };
 };
+/* ---------- full-screen map ---------- */
+const ICON_EXP = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>', ICON_SHR = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
+const isFull = () => document.body.classList.contains('mapfull');
+function setFull(on) {
+  document.body.classList.toggle('mapfull', on);
+  $('#fullbar').hidden = !on;
+  const b = $('#fullbtn'); b.innerHTML = on ? ICON_SHR : ICON_EXP; b.setAttribute('aria-label', on ? 'Smaller map' : 'Bigger map'); b.setAttribute('aria-pressed', on);
+  if (on) drawFullbar();
+  window.scrollTo(0, 0);
+  setTimeout(() => { map.invalidateSize(); if (nav && nav.pos) map.panTo(ll(nav.pos)); }, 40);
+}
+function drawFullbar() {
+  if (!isFull()) return;
+  const fb = $('#fullbar'), toHome = cur && cur.from.kind === 'home';
+  if (nav) {
+    fb.innerHTML = `<button class="fbgrip" id="fbup" aria-label="Show the walk panel"><i></i></button><div class="fbrow"><span class="fbk"><b id="fbk">${esc($('#wk').textContent)}</b><small id="fbt">${esc($('#wkt').textContent)}</small></span><button class="btn" id="fbhelp">${ICON.phone}Help</button><button class="btn home" id="fbhome"${nav.headingHome ? ' disabled' : ''}>${ICON.home}${nav.headingHome ? 'Heading back' : toHome ? 'Head home' : 'Head back'}</button></div>`;
+    $('#fbhelp').onclick = openHelp;
+    $('#fbhome').onclick = () => { headHome(); drawFullbar(); };
+  } else {
+    fb.innerHTML = `<button class="fbgrip" id="fbup" aria-label="Show walk options"><i></i></button><div class="fbrow"><button class="btn" id="fbopts">Options</button><button class="btn" id="fbagain" aria-label="New route">${ICON_SHUF}</button><button class="btn go" id="fbgo"${cur ? '' : ' disabled'}>Start walk</button></div>`;
+    $('#fbopts').onclick = () => setFull(false);
+    $('#fbagain').onclick = () => $('#again').click();
+    $('#fbgo').onclick = () => $('#start').click();
+  }
+  swipe($('#fbup'), (dy) => { if (dy < -25) setFull(false); }, () => setFull(false));
+}
+const ICON_SHUF = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3c4 0 6 10 10 10h4M17 14l3 3-3 3M3 17h3c1.6 0 2.8-1.5 4-3.4M13.9 9.4C15 8 16.2 7 18 7h2M17 4l3 3-3 3"/></svg>';
+// A drag on a grip calls onMove with how far it moved (down is positive); a plain tap calls onTap.
+function swipe(el, onMove, onTap) {
+  let y0 = null;
+  el.addEventListener('touchstart', (e) => { y0 = e.touches[0].clientY; }, { passive: true });
+  el.addEventListener('touchend', (e) => { if (y0 == null) return; const dy = e.changedTouches[0].clientY - y0; y0 = null; if (Math.abs(dy) > 25) { e.preventDefault(); onMove(dy); } });
+  el.onclick = onTap;
+}
+$('#fullbtn').onclick = () => setFull(!isFull());
+swipe($('#grip'), (dy) => { if (dy > 25) setFull(true); }, () => setFull(true));
 $('#gohome').onclick = headHome; $('#offhome').onclick = headHome; $('#rejoin').onclick = rejoin;
 $('#help').onclick = openHelp;
 $('#photo').onclick = () => $('#cam').click();

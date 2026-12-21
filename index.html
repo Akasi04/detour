@@ -34,10 +34,12 @@
   <div class="wcard" id="wcard" hidden><div class="wico"><svg class="ic" id="warr" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4M6 10l6-6 6 6"/></svg></div><div><h2 id="wtitle">Head off</h2><p id="wsub"></p></div></div>
   <div class="offroute" id="offroute" hidden><b>You're off the route</b><div class="row2"><button class="btn" id="rejoin">Route me back</button><button class="btn home" id="offhome">Head home</button></div></div>
   <div class="pickbar" id="pickbar" hidden><span id="picktxt">Tap the map</span><button id="pickx">Cancel</button></div>
+  <button class="mapbtn" id="fullbtn" aria-label="Bigger map" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  <div class="fullbar" id="fullbar" hidden></div>
   <button class="mapbtn" id="locbtn" aria-label="Show where I am"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="2"/></svg></button>
  </div>
  <div class="sheet2">
-  <div class="handle"></div>
+  <button class="handle" id="grip" aria-label="Bigger map"><i></i></button>
   <div id="controls">
    <button class="from" id="from"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span>Start from <b id="fromv">your location</b></span><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10l4 4 4-4"/></svg></button>
    <div class="vias" id="vias"></div>
