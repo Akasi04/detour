@@ -75,17 +75,35 @@ export async function searchPlaces(q, near) {
 
 // Photos live in IndexedDB on the phone, never uploaded.
 const dbp = () => new Promise((res, rej) => {
-  const r = indexedDB.open('detour', 1);
-  r.onupgradeneeded = () => r.result.createObjectStore('photos', { keyPath: 'id' });
+  const r = indexedDB.open('detour', 2);
+  r.onupgradeneeded = () => { const db = r.result; if (!db.objectStoreNames.contains('photos')) db.createObjectStore('photos', { keyPath: 'id' }); if (!db.objectStoreNames.contains('areas')) db.createObjectStore('areas', { keyPath: 'k' }); };
   r.onsuccess = () => res(r.result);
   r.onerror = () => rej(r.error);
 });
-const tx = async (mode, fn) => { const db = await dbp(); return new Promise((res, rej) => { const t = db.transaction('photos', mode), s = t.objectStore('photos'), out = fn(s); t.oncomplete = () => res(out && out.result); t.onerror = () => rej(t.error); }); };
+const tx = async (mode, fn, name = 'photos') => { const db = await dbp(); return new Promise((res, rej) => { const t = db.transaction(name, mode), s = t.objectStore(name), out = fn(s); t.oncomplete = () => res(out && out.result); t.onerror = () => rej(t.error); }); };
 export const photos = {
   add: (p) => tx('readwrite', (s) => s.put(p)),
   all: async () => ((await tx('readonly', (s) => s.getAll())) || []).sort((a, b) => b.t - a.t),
   del: (id) => tx('readwrite', (s) => s.delete(id)),
   clear: () => tx('readwrite', (s) => s.clear()),
+};
+// Map data for places you've walked, kept on the phone for a week so the map opens straight away next time.
+const AREA_DAYS = 7, AREA_MAX = 4;
+const near = (a, b) => { const R = Math.PI / 180, x = (b.lon - a.lon) * R * Math.cos(((a.lat + b.lat) / 2) * R), y = (b.lat - a.lat) * R; return Math.hypot(x, y) * 6371000; };
+export const areas = {
+  list: () => store.get('areas', []).filter((a) => Date.now() - a.t < AREA_DAYS * 864e5),
+  // A saved area that covers a circle of radius `need` around c, if there is one.
+  find(c, need) { return this.list().find((a) => near(a, c) + need <= a.r) || null; },
+  async get(k) { try { const v = await tx('readonly', (s) => s.get(k), 'areas'); return v ? v.data : null; } catch { return null; } },
+  async put(c, r, data) {
+    try {
+      const k = 'a' + Date.now(), keep = this.list().slice(0, AREA_MAX - 1), drop = store.get('areas', []).filter((a) => !keep.some((b) => b.k === a.k));
+      await tx('readwrite', (s) => s.put({ k, data }), 'areas');
+      for (const a of drop) await tx('readwrite', (s) => s.delete(a.k), 'areas');
+      store.set('areas', [{ k, lat: c.lat, lon: c.lon, r, t: Date.now() }, ...keep]);
+    } catch { /* no space: just don't cache */ }
+  },
+  async clear() { try { await tx('readwrite', (s) => s.clear(), 'areas'); } catch {} store.del('areas'); },
 };
 export function shrink(file, max = 1280) {
   return new Promise((res, rej) => {

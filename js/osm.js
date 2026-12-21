@@ -18,25 +18,42 @@ const HW = 'footway|path|pedestrian|living_street|residential|service|unclassifi
 const OVERPASS = [
   'https://overpass-api.de/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
-  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
 ];
-export async function fetchArea(lat, lon, radius, signal) {
+// Asks one map data server, and if it hasn't answered within a few seconds asks the next as well,
+// taking whichever answers first. Busy servers are the main cause of slow loading.
+export function fetchArea(lat, lon, radius, signal) {
   const R = Math.round(radius), at = `${lat.toFixed(6)},${lon.toFixed(6)}`;
   // Streets and paths, their nodes, the stiles and cattle grids on them, and things dog walkers look for.
-  const q = `[out:json][timeout:50];way["highway"~"^(${HW})$"](around:${R},${at})->.w;.w out body;node(w.w)->.n;.n out skel qt;node.n["barrier"~"^(stile|cattle_grid)$"];out body qt;` +
+  const q = `[out:json][timeout:50];way["highway"~"^(${HW})$"](around:${R},${at})->.w;.w out body qt;node(w.w)->.n;.n out skel qt;node.n["barrier"~"^(stile|cattle_grid)$"];out body qt;` +
     `(node["amenity"="drinking_water"](around:${R},${at});node["amenity"="water_point"](around:${R},${at});node["amenity"="waste_basket"]["waste"~"dog"](around:${R},${at});node["amenity"="dog_toilet"](around:${R},${at});node["vending"="excrement_bags"](around:${R},${at});node["leisure"="dog_park"](around:${R},${at});way["leisure"="dog_park"](around:${R},${at}););out tags center qt;`;
-  let err;
-  for (const url of OVERPASS) {
-    try {
-      const r = await fetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal });
-      if (!r.ok) throw new Error('Map data server said ' + r.status);
-      return await r.json();
-    } catch (e) {
-      if (e.name === 'AbortError') throw e;
-      err = e;
-    }
-  }
-  throw err || new Error('No map data server answered');
+  return new Promise((resolve, reject) => {
+    const ctrls = [];
+    let next = 0, live = 0, done = false, lastErr = null, timer = 0;
+    const finish = (fn, v) => { if (done) return; done = true; clearTimeout(timer); ctrls.forEach((c) => c.abort()); fn(v); };
+    const launch = () => {
+      if (done || next >= OVERPASS.length) return;
+      const url = OVERPASS[next++], ac = new AbortController();
+      ctrls.push(ac); live++;
+      clearTimeout(timer); timer = setTimeout(launch, 6000);
+      fetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ac.signal })
+        .then(async (r) => {
+          if (!r.ok) throw new Error('Map data server said ' + r.status);
+          const j = await r.json();
+          if (j.remark && /error|timed out|out of memory/i.test(j.remark)) throw new Error('Map data server was too busy');
+          finish(resolve, j);
+        })
+        .catch((e) => {
+          live--;
+          if (done) return;
+          lastErr = e;
+          if (next < OVERPASS.length) launch();
+          else if (!live) finish(reject, lastErr || new Error('No map data server answered'));
+        });
+    };
+    if (signal) signal.addEventListener('abort', () => finish(reject, new DOMException('Aborted', 'AbortError')));
+    launch();
+  });
 }
 
 const FOOT_OK = /^(yes|designated|permissive)$/;

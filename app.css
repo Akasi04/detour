@@ -178,3 +178,5 @@ input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;bac
 /* vector basemap */
 .leaflet-container.glbase{background:light-dark(#f3f1ec,#141c18)}
 .leaflet-gl-layer{z-index:1}
+/* map runs under the iPhone status bar; a soft shade keeps the clock readable */
+.mapwrap::before{content:"";position:absolute;top:0;left:0;right:0;height:calc(env(safe-area-inset-top,0px) * 1.8);background:linear-gradient(rgb(8 19 14/.45),rgb(8 19 14/0));z-index:450;pointer-events:none}

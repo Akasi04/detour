@@ -10,7 +10,7 @@ const mins = (m) => Math.max(1, Math.round((m / 1000) * 12.5)); // 4.8 km/h
 const hm = (d) => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 const dstr = (d) => (d >= 1000 ? km(d) : Math.max(10, Math.round(d / 10) * 10) + ' m');
 const P = (v) => Math.round(v * 100) + '%';
-const tick = () => new Promise((r) => setTimeout(r, 30));
+const tick = () => new Promise((r) => { let d = false; const go = () => { if (!d) { d = true; r(); } }; requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 80); }); // let the screen update before heavy work
 const lcFirst = (s) => s[0].toLowerCase() + s.slice(1);
 const andList = (a) => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
 const ico = (d, extra = '') => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"${extra}>${d}</svg>`;
@@ -178,15 +178,24 @@ const wxWin = (len) => (wx ? S.wxWindow(wx, mins(len)) : null);
 async function ensureWeather(p) { try { wx = await S.weather(p.lat, p.lon); } catch { /* keep going without weather */ } }
 
 /* ---------- planning ---------- */
+// How far from the start a loop of `len` metres can reach, with room for detours.
+const reach = (len) => Math.min(4800, len * 0.38 + 350);
 async function ensureGraph(c, len) {
-  const need = Math.min(4800, len * 0.42 + 450);
+  const need = reach(len);
   if (graph && area && O.hav(area, c) + need <= area.r) return;
-  busy('Loading streets and footpaths near you…');
-  const r = need + 300, data = await O.fetchArea(c.lat, c.lon, r);
-  busy('Reading the map…'); await tick();
+  const hit = S.areas.find(c, need);
+  if (hit) {
+    busy('Opening the map…'); await tick();
+    const data = await S.areas.get(hit.k);
+    if (data) { const g = O.buildGraph(data); if (g.nodes.length >= 20) { graph = g; area = { lat: hit.lat, lon: hit.lon, r: hit.r }; return; } }
+  }
+  busy(graph ? 'Loading more streets…' : 'Loading streets and footpaths near you…');
+  const r = need + 250, data = await O.fetchArea(c.lat, c.lon, r);
+  busy('Getting the map ready…'); await tick();
   const g = O.buildGraph(data);
   if (g.nodes.length < 20) throw new Error('There are hardly any streets or paths mapped here.');
   graph = g; area = { lat: c.lat, lon: c.lon, r };
+  S.areas.put(c, r, data);
 }
 function setStart(s) {
   start = s;
@@ -197,10 +206,11 @@ function setStart(s) {
 async function plan(fresh) {
   if (start.lat == null) return;
   const tok = ++planTok;
+  const wxP = wx ? null : ensureWeather(start); // fetch weather while the map loads
   try { await ensureGraph(start, D); }
   catch (e) { if (tok === planTok) fail("Couldn't load the map here", (e.message || '') + ' Check your signal and try again.', [['Try again', () => plan(fresh)]]); return; }
   if (tok !== planTok) return;
-  if (!wx) { busy('Checking the weather and daylight…'); await ensureWeather(start); }
+  if (wxP) { if (!wx) busy('Checking the weather and daylight…'); await wxP; }
   if (tok !== planTok) return;
   const dark = darkFor(D);
   if (dark && !autoLit && !prefs.lit) { autoLit = true; prefs.lit = true; $('#prefs [data-p=lit]').setAttribute('aria-pressed', 'true'); toast("It's dark, so Well-lit is on"); }
@@ -676,7 +686,7 @@ async function openSaved(w) {
   show('walk');
   const s = { lat: w.pts[0][0], lon: w.pts[0][1] };
   let maxD = 0; for (const [lat, lon] of w.pts) maxD = Math.max(maxD, O.hav(s, { lat, lon }));
-  try { await ensureGraph(s, Math.max(D, (maxD + 200) / 0.42)); } catch { fail("Couldn't load the map for this walk", 'Check your signal and try again.', [['Try again', () => openSaved(w)]]); return; }
+  try { await ensureGraph(s, Math.max(D, (maxD + 200) / 0.38)); } catch { fail("Couldn't load the map for this walk", 'Check your signal and try again.', [['Try again', () => openSaved(w)]]); return; }
   const idx = w.ids.map((id) => graph.idx.get(id));
   const path = [];
   for (let i = 0; i < idx.length; i++) {
@@ -743,7 +753,7 @@ async function renderMe() {
   $('#mydata').onclick = () => { S.download('detour-data.json', JSON.stringify({ exported: new Date().toISOString(), settings: S0(), home, history: hist, savedWalks: saved.map(({ name, t, len, pts }) => ({ name, saved: new Date(t).toISOString(), metres: Math.round(len), points: pts })), streetsWalked: walked.size, pathReports: hazards, weeklyGoal: goal, weeks, dog, photos: ph.map((p) => ({ taken: new Date(p.t).toISOString(), lat: p.lat, lon: p.lon })) }, null, 2), 'application/json'); toast('Downloaded'); };
   $('#wipe').onclick = () => {
     openSheet(`<h2>Delete everything?</h2><p>This removes your walks, photos, home, saved walks, reports and settings from this phone. It can't be undone.</p><div class="row2"><button class="btn" data-close>Cancel</button><button class="btn go" id="wipey">Delete</button></div>`);
-    $('#wipey').onclick = async () => { S.store.keys().forEach((k) => localStorage.removeItem(k)); try { await S.photos.clear(); } catch {} location.reload(); };
+    $('#wipey').onclick = async () => { S.store.keys().forEach((k) => localStorage.removeItem(k)); try { await S.photos.clear(); } catch {} await S.areas.clear(); location.reload(); };
   };
 }
 function setDog(on) {
