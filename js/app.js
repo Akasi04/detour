@@ -113,11 +113,58 @@ function drawRoute(fit) {
     map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [24, top], paddingBottomRight: [24, 30], maxZoom: 17 });
   }
 }
-let meMark = null, accMark = null;
+/* ---------- you on the map: a dot, or an arrow once Detour knows which way you're heading ---------- */
+let meMark = null, accMark = null, meRot = null;
+const ME_HTML = '<div class="mearr"><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="me-halo" cx="20" cy="20" r="17"/><path class="me-arrow" d="M20 6l10.5 25L20 25.5 9.5 31z"/><circle class="me-dot" cx="20" cy="20" r="8"/></svg></div>';
+const bearing = (a, b) => { const R = Math.PI / 180, y = Math.sin((b.lon - a.lon) * R) * Math.cos(b.lat * R), x = Math.cos(a.lat * R) * Math.sin(b.lat * R) - Math.sin(a.lat * R) * Math.cos(b.lat * R) * Math.cos((b.lon - a.lon) * R); return ((Math.atan2(y, x) / R) + 360) % 360; };
+// Where you're heading: GPS course while you're moving, else the compass, else the way you last moved.
+const head = { gps: null, gpsT: 0, compass: null, compassT: 0, moved: null, last: null };
+function headingNow() {
+  const now = Date.now();
+  if (head.gps != null && now - head.gpsT < 5000) return head.gps;
+  if (head.compass != null && now - head.compassT < 3000) return head.compass;
+  if (head.moved != null && head.last && now - head.last.t < 20000) return head.moved;
+  return null;
+}
+function noteMove(p) {
+  if (Number.isFinite(p.heading) && (p.speed ?? 0) > 0.6) { head.gps = p.heading; head.gpsT = Date.now(); }
+  if (!head.last || O.hav(head.last, p) >= 8) { if (head.last) head.moved = bearing(head.last, p); head.last = { lat: p.lat, lon: p.lon, t: Date.now() }; }
+}
+let compassOn = false;
+function onCompass(e) {
+  let h = null;
+  if (Number.isFinite(e.webkitCompassHeading)) h = e.webkitCompassHeading; // iPhone
+  else if (e.absolute && Number.isFinite(e.alpha)) h = 360 - e.alpha; // Android
+  if (h == null) return;
+  const so = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
+  head.compass = (h + so + 360) % 360; head.compassT = Date.now();
+  if (meMark) turnMe();
+}
+// iPhone only shows the compass after a tap, so this is called from button presses.
+function askCompass() {
+  if (compassOn) return;
+  const DOE = window.DeviceOrientationEvent;
+  const listen = () => { compassOn = true; window.addEventListener('deviceorientationabsolute', onCompass); window.addEventListener('deviceorientation', onCompass); };
+  if (DOE && typeof DOE.requestPermission === 'function') DOE.requestPermission().then((r) => { if (r === 'granted') listen(); }).catch(() => {});
+  else if (DOE) listen();
+}
+function turnMe() {
+  const h = headingNow(), el = meMark && meMark.getElement();
+  if (!el) return;
+  const box = el.firstChild;
+  if (h == null) { box.classList.remove('dir'); return; }
+  // turn the short way round, so 350° to 10° doesn't spin the whole way back
+  meRot = meRot == null ? h : meRot + ((((h - meRot) % 360) + 540) % 360) - 180;
+  box.classList.add('dir'); box.style.transform = `rotate(${meRot.toFixed(1)}deg)`;
+}
 function drawMe() { if (here) drawMeAt(here); else if (meMark) { lay.me.clearLayers(); meMark = null; } }
 function drawMeAt(here) {
-  if (!meMark) { accMark = L.circle(ll(here), { radius: here.acc || 20, className: 'acc', interactive: false }).addTo(lay.me); meMark = L.circleMarker(ll(here), { radius: 8, className: 'me', interactive: false }).addTo(lay.me); }
+  if (!meMark) {
+    accMark = L.circle(ll(here), { radius: here.acc || 20, className: 'acc', interactive: false }).addTo(lay.me);
+    meMark = L.marker(ll(here), { icon: L.divIcon({ className: 'me-ic', html: ME_HTML, iconSize: [40, 40] }), interactive: false, keyboard: false, zIndexOffset: 1000 }).addTo(lay.me);
+  }
   meMark.setLatLng(ll(here)); accMark.setLatLng(ll(here)).setRadius(Math.min(here.acc || 20, 200));
+  turnMe();
 }
 
 /* ---------- status, sheets, toasts ---------- */
@@ -164,6 +211,7 @@ async function useGps() {
   catch (e) { locFail(e); }
 }
 $('#locbtn').onclick = async () => {
+  askCompass();
   try { await locate(); map.setView(ll(here), Math.max(map.getZoom(), 16)); } catch (e) { toast(e.code === 1 ? 'Location is turned off for Detour' : "Couldn't find where you are"); }
 };
 
@@ -453,6 +501,7 @@ function setNavPath(path, opts = {}) {
 }
 function beginWalk(preview) {
   if (!cur || !graph) return;
+  if (!preview) askCompass();
   nav = { preview, t0: Date.now(), done: 0, doneKeys: new Set(), headingHome: false, simD: 0 };
   setNavPath(cur.path);
   document.body.classList.add('walking');
@@ -463,9 +512,9 @@ function beginWalk(preview) {
   speak(preview ? 'Preview starting.' : 'Starting your walk. ' + (nav.steps[1] ? nav.steps[1].t : ''));
   window.scrollTo(0, 0); map.invalidateSize();
   if (preview) {
-    nav.timer = setInterval(() => { nav.simD += Math.max(12, nav.total / 140); const p = posAt(nav.simD); onPos({ lat: p.lat, lon: p.lon, acc: 5 }, true); }, 250);
+    nav.timer = setInterval(() => { nav.simD += Math.max(12, nav.total / 140); const p = posAt(nav.simD), q = posAt(Math.min(nav.total, nav.simD + 15)); head.gps = bearing(p, q); head.gpsT = Date.now(); onPos({ lat: p.lat, lon: p.lon, acc: 5 }, true); }, 250);
   } else {
-    nav.watch = navigator.geolocation.watchPosition((p) => onPos({ lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy }), (e) => { $('#gpsnote').textContent = e.code === 1 ? 'Location is off, so Detour can\'t follow you. Turn it on in your browser settings.' : 'Waiting for a GPS signal…'; }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 25000 });
+    nav.watch = navigator.geolocation.watchPosition((p) => onPos({ lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, heading: p.coords.heading, speed: p.coords.speed }), (e) => { $('#gpsnote').textContent = e.code === 1 ? 'Location is off, so Detour can\'t follow you. Turn it on in your browser settings.' : 'Waiting for a GPS signal…'; }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 25000 });
   }
   if (here && !preview) onPos(here);
   map.setView(nodeLL(cur.path[0]), 17);
@@ -490,6 +539,7 @@ function locateOnRoute(p) {
 function onPos(p, sim) {
   if (!sim) here = { ...p, t: Date.now() };
   if (!nav) { drawMe(); return; }
+  if (!sim) noteMove(p);
   nav.pos = p; drawMeAt(p);
   if (!sim) $('#gpsnote').textContent = `GPS accurate to about ${Math.round(p.acc || 0)} m. Keep Detour open while you walk.`;
   const m = locateOnRoute(p), tol = Math.max(35, Math.min(p.acc || 0, 60));

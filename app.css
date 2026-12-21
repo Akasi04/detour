@@ -180,3 +180,8 @@ input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;bac
 .leaflet-gl-layer{z-index:1}
 /* map runs under the iPhone status bar; a soft shade keeps the clock readable */
 .mapwrap::before{content:"";position:absolute;top:0;left:0;right:0;height:calc(env(safe-area-inset-top,0px) * 1.8);background:linear-gradient(rgb(8 19 14/.45),rgb(8 19 14/0));z-index:450;pointer-events:none}
+.me-ic{background:none;border:0}
+.mearr{width:40px;height:40px;transition:transform .35s ease-out}
+.mearr svg{width:40px;height:40px;display:block;overflow:visible;filter:drop-shadow(0 1px 3px rgb(0 0 0/.35))}
+.me-halo{fill:var(--route);opacity:0}.me-dot{fill:var(--route);stroke:#fff;stroke-width:3.5}.me-arrow{fill:var(--route);stroke:#fff;stroke-width:3;stroke-linejoin:round;opacity:0}
+.mearr.dir .me-dot{opacity:0}.mearr.dir .me-arrow{opacity:1}.mearr.dir .me-halo{opacity:.14}
