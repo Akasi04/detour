@@ -13,20 +13,9 @@ Fresh loop walks from wherever you are, on real streets and footpaths, with safe
 
 Everything stays on the phone. Nothing about you is uploaded.
 
-## Put it online (free, about 10 minutes)
 
-The app has to be on the web for your phone to open it. GitHub Pages hosts it for free.
 
-1. Make a free account at github.com.
-2. Tap **+** then **New repository**. Name it `detour`, set it to **Public**, and tap **Create repository**.
-3. On the new repository page, tap **uploading an existing file**. Upload everything in this folder, keeping the folders (`js`, `vendor`, `icons`) as they are. This is easiest from a computer: unzip `detour-app.zip` and drag the files in. Tap **Commit changes**.
-4. Go to **Settings**, then **Pages**. Under **Branch** pick `main` and `/ (root)`, then **Save**.
-5. After a minute or two the page shows your link, like `https://your-name.github.io/detour/`.
-6. Open the link on your phone. On iPhone, tap Share, then **Add to Home Screen**. On Android, tap the menu, then **Install app** or **Add to Home screen**.
 
-Or tell Claude the repository's name and it can upload the files and switch Pages on for you.
-
-Location only works on a secure (https) address, and GitHub Pages is one.
 
 ## Good to know
 
