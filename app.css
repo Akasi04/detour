@@ -84,7 +84,7 @@ button:active{transform:scale(.97)}button{transition:transform .12s,background .
 .hrow{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .hrow label{font-size:16px;font-weight:800}
 .seg{display:flex;padding:4px;border-radius:999px;background:var(--soft)}
-.seg button{min-height:38px;padding:0 15px;border:0;border-radius:999px;background:transparent;font-size:14px;font-weight:800;color:var(--muted)}
+.seg button{min-height:44px;padding:0 15px;border:0;border-radius:999px;background:transparent;font-size:14px;font-weight:800;color:var(--muted)}
 .seg [aria-pressed=true]{background:var(--panel);color:var(--brand);box-shadow:var(--sh1)}
 .dist{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-top:8px}
 .dist b{font-size:48px;font-weight:900;line-height:1;letter-spacing:-.03em;color:var(--brand)}.dist span{color:var(--muted);font-weight:700}
@@ -200,3 +200,12 @@ body.mapfull .rcard .sun:not(.warn){display:none}
 .fbrow{display:flex;gap:8px;align-items:center}.fbrow .btn{min-height:50px;padding:0 14px;font-size:15px}
 .fbk{flex:1;display:grid;line-height:1.1;padding-left:6px}.fbk b{font-size:22px;font-weight:900;color:var(--brand);white-space:nowrap}.fbk small{color:var(--muted);font-weight:700;font-size:13px;white-space:nowrap}
 .fbrow .btn.home{flex:1.4}.fbrow #fbhelp{flex:none;color:light-dark(#b3261e,#ff8a80)}
+
+/* Apple HIG: every control at least 44 x 44 points, destructive actions in red */
+.safe button{min-height:44px}
+.handle{height:44px;margin:-14px 0 -4px}.fbgrip{height:30px}
+#walking .switch{padding:6px 0 6px 14px;min-height:46px}
+.seg[aria-label="Walks a week"] button{min-width:44px}
+.btn.danger{background:light-dark(#c62828,#e5534b);color:#fff;box-shadow:0 6px 18px rgb(198 40 40/.3)}
+.leaflet-control-attribution a{padding:4px 0;display:inline-block}
+input[type=range]{height:44px}

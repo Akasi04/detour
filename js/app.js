@@ -839,7 +839,7 @@ async function renderMe() {
   $$('#privacy [data-k]').forEach((b) => (b.onclick = () => { settings = { ...S0(), keep: +b.dataset.k }; store.set('settings', settings); applyRetention(); store.set('history', hist); renderMe(); }));
   $('#mydata').onclick = () => { S.download('detour-data.json', JSON.stringify({ exported: new Date().toISOString(), settings: S0(), home, history: hist, savedWalks: saved.map(({ name, t, len, pts }) => ({ name, saved: new Date(t).toISOString(), metres: Math.round(len), points: pts })), streetsWalked: walked.size, pathReports: hazards, weeklyGoal: goal, weeks, dog, photos: ph.map((p) => ({ taken: new Date(p.t).toISOString(), lat: p.lat, lon: p.lon })) }, null, 2), 'application/json'); toast('Downloaded'); };
   $('#wipe').onclick = () => {
-    openSheet(`<h2>Delete everything?</h2><p>This removes your walks, photos, home, saved walks, reports and settings from this phone. It can't be undone.</p><div class="row2"><button class="btn" data-close>Cancel</button><button class="btn go" id="wipey">Delete</button></div>`);
+    openSheet(`<h2>Delete everything?</h2><p>This removes your walks, photos, home, saved walks, reports and settings from this phone. It can't be undone.</p><div class="row2"><button class="btn" data-close>Cancel</button><button class="btn danger" id="wipey">Delete everything</button></div>`);
     $('#wipey').onclick = async () => { S.store.keys().forEach((k) => localStorage.removeItem(k)); try { await S.photos.clear(); } catch {} await S.areas.clear(); location.reload(); };
   };
 }
