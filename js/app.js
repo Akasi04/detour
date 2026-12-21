@@ -1,5 +1,6 @@
 import * as O from './osm.js';
 import * as S from './services.js';
+import { addBasemap } from './basemap.js';
 
 const L = window.L;
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
@@ -70,7 +71,7 @@ const hazSets = () => ({ block: new Set(hazards.filter((h) => HAZ_BLOCK.has(h.ty
 
 /* ---------- map ---------- */
 const map = L.map('map', { zoomControl: false, attributionControl: true }).setView(home ? [home.lat, home.lon] : [54.0, -2.5], home ? 15 : 6);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
+addBasemap(map);
 const lay = { walked: L.layerGroup().addTo(map), haz: L.layerGroup().addTo(map), route: L.layerGroup().addTo(map), marks: L.layerGroup().addTo(map), me: L.layerGroup().addTo(map) };
 const ll = (p) => [p.lat, p.lon];
 const nodeLL = (i) => ll(graph.nodes[i]);
@@ -706,7 +707,7 @@ async function renderMe() {
   $('#msub').textContent = walked.size ? 'Every different street and path you\'ve walked with Detour.' : 'Your walks, goals and photos. All of it stays on this phone.';
   if (!mmap) {
     mmap = L.map('mmap', { zoomControl: false, attributionControl: true }).setView(home ? [home.lat, home.lon] : here ? ll(here) : [54, -2.5], home || here ? 14 : 6);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(mmap);
+    addBasemap(mmap);
     mlay = L.layerGroup().addTo(mmap);
   }
   setTimeout(() => mmap.invalidateSize(), 50);

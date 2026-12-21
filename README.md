@@ -32,7 +32,7 @@ Location only works on a secure (https) address, and GitHub Pages is one.
 
 - **Lighting data.** Street lighting comes from OpenStreetMap. Town streets with no lighting information count as lit; footpaths with no lighting information count as unlit. It can be wrong, so the app says so.
 - **Walking with the screen off.** Phone browsers pause GPS when the screen is locked, so Detour keeps the screen on during a walk. A future native app could track you with the screen off.
-- **Free services and their limits.** Map tiles and map data come from OpenStreetMap's free servers (Overpass for map data, Nominatim for search), and weather and heights from Open-Meteo. They're fine for you and some friends. Before releasing it to the public you'd need to pay for, or run, your own map, search and weather services, because the free ones have fair-use limits and Open-Meteo's free plan is for non-commercial use only.
+- **Free services and their limits.** The map itself comes from OpenFreeMap (free, no key, styled in the app to look like Apple Maps), map data and search from OpenStreetMap's free servers (Overpass and Nominatim), and weather and heights from Open-Meteo. They're fine for you and some friends. Before releasing it to the public you'd need to pay for, or run, your own map, search and weather services, because the free ones have fair-use limits and Open-Meteo's free plan is for non-commercial use only.
 - **Not in this version yet.** Group walks, comments, shared walks, a shared heatmap and live location sharing all need accounts and a server. They're the next step.
 
 ## Files

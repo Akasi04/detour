@@ -1,6 +1,6 @@
 // Keeps the app itself available with a weak signal. Map tiles, map data and weather always come fresh from the network.
-const V = 'detour-v2';
-const SHELL = ['./', 'index.html', 'app.css', 'js/app.js', 'js/osm.js', 'js/services.js', 'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
+const V = 'detour-v3';
+const SHELL = ['./', 'index.html', 'app.css', 'js/app.js', 'js/osm.js', 'js/services.js', 'js/basemap.js', 'vendor/maplibre/maplibre-gl.js', 'vendor/maplibre/maplibre-gl.css', 'vendor/maplibre/leaflet-maplibre-gl.js', 'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {

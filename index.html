@@ -16,6 +16,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -94,7 +95,7 @@
   <h2 class="h2">Privacy and your data</h2>
   <div id="privacy"></div>
   <h2 class="h2">About</h2>
-  <p class="note">Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Weather, sunset and heights from <a href="https://open-meteo.com">Open-Meteo</a>. Street lighting comes from OpenStreetMap and can be wrong: footpaths with no lighting information are treated as unlit.</p>
+  <p class="note">Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, map style from <a href="https://openfreemap.org">OpenFreeMap</a> and <a href="https://www.openmaptiles.org/">OpenMapTiles</a>. Weather, sunset and heights from <a href="https://open-meteo.com">Open-Meteo</a>. Street lighting comes from OpenStreetMap and can be wrong: footpaths with no lighting information are treated as unlit.</p>
   <p class="note">Everything you do in Detour stays on this phone. Group walks, comments and shared walks need accounts and a server, which are the next step.</p>
  </div>
 </section>
@@ -111,6 +112,8 @@
 </main>
 <noscript>Detour needs JavaScript turned on.</noscript>
 <script src="vendor/leaflet/leaflet.js"></script>
+<script src="vendor/maplibre/maplibre-gl.js"></script>
+<script src="vendor/maplibre/leaflet-maplibre-gl.js"></script>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>
