@@ -179,8 +179,15 @@ let tt;
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 3000); }
 function openSheet(html, { closable = true } = {}) {
   $('#sc').innerHTML = html; $('#sheet').hidden = false; $('#scrim').hidden = false; $('#sx').hidden = !closable;
+  const h = $('#sc h2'); $('#sheet').setAttribute('aria-label', h ? h.textContent : 'Details');
   $('#sheet').scrollTop = 0; $('#sheet').focus();
   $$('#sc [data-close]').forEach((b) => (b.onclick = closeSheet));
+}
+// VoiceOver: read out a new direction or warning once, without repeating the distance every second.
+function announce(text, urgent) {
+  const el = $(urgent ? '#sra' : '#srp');
+  el.textContent = '';
+  setTimeout(() => { el.textContent = text; }, 60);
 }
 function closeSheet() { $('#sheet').hidden = true; $('#scrim').hidden = true; }
 $('#sx').onclick = closeSheet;
@@ -344,7 +351,7 @@ function drawSum() {
   const wxBox = w && w.warn ? `<div class="dusk"><b>Weather to watch</b>${w.ice ? `<span>Down to ${w.minT}°C while you're out. Bridges, steps and footpaths ice over first.</span>` : ''}${w.heavy ? `<span>Heavy rain from ${hm(new Date(w.heavy.t))}. Riverside and unpaved paths can flood.</span>` : ''}${w.gust ? `<span>Gusts up to ${w.gmax} mph. Branches can come down under trees.</span>` : ''}${!cur.title && adj.length ? `<span>This route already ${andList(adj)}.</span>` : ''}${bt && !hot ? `<span><b>It looks better from ${hm(bt)}</b>: dry, calmer and above freezing.</span>` : ''}</div>` : '';
   const dogBox = cur.pois ? dogSafety(st, w, hot, bt) : '';
   const pr = cur.prof;
-  const height = pr ? `<div class="hrow" style="margin-bottom:4px"><h3 style="font-size:17px">Height</h3><span class="note" style="margin:0">${pr.climb} m of climbing</span></div><div class="prof" id="prof"></div>${pr.steep.length ? `<p class="note" style="margin-top:-8px">Orange marks steep sections${w && w.ice ? ', which ice over first' : ''}.${prefs.flat ? '' : ' Tap Flat to avoid hills and steps.'}</p>` : ''}` : pr === false ? '' : '<p class="note">Checking the hills…</p>';
+  const height = pr ? `<div class="hrow" style="margin-bottom:4px"><h3 style="font-size:1rem">Height</h3><span class="note" style="margin:0">${pr.climb} m of climbing</span></div><div class="prof" id="prof"></div>${pr.steep.length ? `<p class="note" style="margin-top:-8px">Orange marks steep sections${w && w.ice ? ', which ice over first' : ''}.${prefs.flat ? '' : ' Tap Flat to avoid hills and steps.'}</p>` : ''}` : pr === false ? '' : '<p class="note">Checking the hills…</p>';
   $('#sum').innerHTML = `${darkBox}${wxBox}${dogBox}
   ${cur.vias.length && cur.len > D * 1.25 ? `<p class="note">Your stops make this loop ${km(cur.len)}, longer than the ${km(D)} you asked for.</p>` : ''}
   ${height}
@@ -372,7 +379,7 @@ function dogSafety(st, w, hot, bt) {
   if (cur.dark) items.push(`${ICON.lamp}<span><b>Make ${n} easy to see</b><small>A light-up collar or reflective lead helps drivers and cyclists spot your dog in the dark.</small></span>`);
   if (w && w.frost) items.push(`${ICON.cloud}<span><b>Grit and ice</b><small>Road grit stings paws. Wipe ${n}'s paws when you get home, and keep off frozen ponds.</small></span>`);
   const heat = hot ? `<div class="dusk"><b>Too warm for paws?</b><span>Up to ${w.maxT}°C while you're out. Tarmac gets much hotter than the air. Put the back of your hand on the pavement for 7 seconds: if it's too hot for you, it's too hot for ${n}.</span><span>This route already sticks to grass and earth paths where it can.</span>${bt ? `<span><b>It's cooler from ${hm(bt)}</b>. Early morning and evening are best.</span>` : '<span>Early morning and late evening are the coolest times. Bring water and keep it short.</span>'}</div>` : '';
-  return `${heat}<h3 style="font-size:17px;margin:4px 0 0">Walking with ${n}</h3><ul class="pl-list" style="margin-top:8px">${items.map((i) => `<li>${i}</li>`).join('')}</ul>`;
+  return `${heat}<h3 style="font-size:1rem;margin:4px 0 0">Walking with ${n}</h3><ul class="pl-list" style="margin-top:8px">${items.map((i) => `<li>${i}</li>`).join('')}</ul>`;
 }
 const bar = (l, v, c) => `<div class="bar"><span>${l}</span><i><b style="width:${P(v)};background:${c}"></b></i><span>${P(v)}</span></div>`;
 function drawProf() {
@@ -496,7 +503,7 @@ document.addEventListener('visibilitychange', () => { if (nav && document.visibi
 function setNavPath(path, opts = {}) {
   const pts = path.map((i) => graph.nodes[i]), cum = [0];
   for (let q = 1; q < pts.length; q++) cum.push(cum[q - 1] + O.hav(pts[q - 1], pts[q]));
-  Object.assign(nav, { path, pts, cum, total: cum[cum.length - 1], progress: 0, off: 0, said: new Set(),
+  Object.assign(nav, { path, pts, cum, total: cum[cum.length - 1], progress: 0, off: 0, said: new Set(), lastSi: -1,
     steps: O.directions(graph, path, { darkAt: (d) => darkAt(new Date(Date.now() + mins(d) * 6e4)), hazards: hazMap(), back: cur.from.kind === 'home' ? 'Arrive back home' : 'Arrive back at the start', dog: !!cur.pois }), ...opts });
 }
 function beginWalk(preview) {
@@ -556,6 +563,7 @@ function onPos(p, sim) {
   $('#wtitle').textContent = s.warn || (hide && !s.end) ? s.v : s.t;
   $('#wsub').textContent = s.warn ? `${to < 20 ? 'Now' : 'In ' + dstr(to)}. ${s.tail}` : s.end ? left : `${to < 20 ? 'Now' : 'In ' + dstr(to)}. ${left}`;
   $('#wcard').classList.toggle('warn', !!s.warn);
+  if (nav.lastSi !== si) { nav.lastSi = si; const said = s.warn || (hide && !s.end) ? s.v : s.t; announce(s.warn ? `${said}. ${s.tail}` : s.end ? said : `${$('#wsub').textContent.split('.')[0]}, ${lcFirst(said)}`, !!s.warn); }
   $('#warr').style.transform = `rotate(${s.warn || s.end ? 0 : s.dir}deg)`;
   if (hide) { const a = posAt(dist), b = []; for (let d = dist; d <= Math.min(total, dist + 150); d += 10) b.push(ll(posAt(d))); lay.route.clearLayers(); if (b.length > 1) L.polyline([ll(a), ...b], { className: 'ahd', weight: 5, dashArray: '1 9', lineCap: 'round', interactive: false }).addTo(lay.route); }
   if (!nav.preview || S0().voice) {
@@ -594,7 +602,7 @@ function headHome() {
   $('#offroute').hidden = true; updateGoHome(); drawRoute(false);
   if (nav.preview) nav.simD = 0;
   const msg = `Quickest way back: ${km(nav.total)}, about ${mins(nav.total)} minutes${dark ? ', on lit streets' : ''}.`;
-  toast(msg); speak(msg);
+  toast(msg); speak(msg); announce(msg, true);
 }
 function rejoin() {
   const ahead = nav.path.map((n, i) => [n, i]).filter(([, i]) => nav.cum[i] >= nav.progress && nav.cum[i] <= nav.progress + 800);
@@ -710,7 +718,7 @@ function openHelp() {
   $('#sloc').onclick = () => shareOrCopy(txt, 'My location');
   const h = $('#hh2'); if (h) h.onclick = () => { closeSheet(); headHome(); };
   if (prefs.dog) {
-    $('#sc').insertAdjacentHTML('beforeend', `<h3 style="font-size:17px;margin:20px 0 4px">${ICON.paw.replace('class="ic"', 'class="ic" style="vertical-align:-3px;margin-right:6px"')}Help with ${dogName()}</h3><button class="opt" id="vet">${ICON.cross}<span><b>Find a vet nearby</b><small>For an injury, a bite, or if ${dogName()} ate something bad</small></span></button><button class="opt" id="lost">${ICON.search}<span><b>Lost ${dog.name ? esc(dog.name) : 'your dog'}?</b><small>What to do in the first hour</small></span></button>`);
+    $('#sc').insertAdjacentHTML('beforeend', `<h3 style="font-size:1rem;margin:20px 0 4px">${ICON.paw.replace('class="ic"', 'class="ic" style="vertical-align:-3px;margin-right:6px"')}Help with ${dogName()}</h3><button class="opt" id="vet">${ICON.cross}<span><b>Find a vet nearby</b><small>For an injury, a bite, or if ${dogName()} ate something bad</small></span></button><button class="opt" id="lost">${ICON.search}<span><b>Lost ${dog.name ? esc(dog.name) : 'your dog'}?</b><small>What to do in the first hour</small></span></button>`);
     $('#vet').onclick = openVet; $('#lost').onclick = openLost;
   }
 }
@@ -813,7 +821,7 @@ async function renderMe() {
   if (segs.length) { const pl = L.polyline(segs, { className: 'mwk', weight: 4, interactive: false }).addTo(mlay); mmap.fitBounds(pl.getBounds(), { padding: [20, 20], maxZoom: 16 }); }
   const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], m = monday(Date.now()), ti = (new Date().getDay() + 6) % 7, n = weeks[wkKey(Date.now())] || 0, st = streak();
   $('#goal').innerHTML = `<div class="stats"><div><b>${hist.length}</b><span>walks</span></div><div><b>${km(tot)}</b><span>walked</span></div><div><b>${km(exploredM())}</b><span>different streets</span></div></div>
-   <div class="goal"><div class="hrow"><b style="font-size:17px">Weekly goal</b><div class="seg" role="group" aria-label="Walks a week">${[2, 3, 5].map((g) => `<button data-g="${g}" aria-pressed="${goal === g}" aria-label="${g} walks a week">${g}</button>`).join('')}</div></div><p class="big"><b>${n} of ${goal}</b>walks this week${st ? `, ${st}-week streak` : ''}</p><div class="days">${days.map((l, i) => { const d = new Date(m); d.setDate(m.getDate() + i); const on = hist.some((h) => new Date(h.t).toDateString() === d.toDateString()); return `<span class="${on ? 'on' : ''}${ti === i ? ' td' : ''}"><i></i>${l}</span>`; }).join('')}</div><p class="note" style="margin-bottom:0">Goals are weekly, so a wet or dark evening never breaks your streak. Skip any walk that doesn't feel safe.</p></div>`;
+   <div class="goal"><div class="hrow"><b style="font-size:1rem">Weekly goal</b><div class="seg" role="group" aria-label="Walks a week">${[2, 3, 5].map((g) => `<button data-g="${g}" aria-pressed="${goal === g}" aria-label="${g} walks a week">${g}</button>`).join('')}</div></div><p class="big"><b>${n} of ${goal}</b>walks this week${st ? `, ${st}-week streak` : ''}</p><div class="days">${days.map((l, i) => { const d = new Date(m); d.setDate(m.getDate() + i); const on = hist.some((h) => new Date(h.t).toDateString() === d.toDateString()); return `<span class="${on ? 'on' : ''}${ti === i ? ' td' : ''}"><i></i>${l}</span>`; }).join('')}</div><p class="note" style="margin-bottom:0">Goals are weekly, so a wet or dark evening never breaks your streak. Skip any walk that doesn't feel safe.</p></div>`;
   $$('#goal [data-g]').forEach((b) => (b.onclick = () => { goal = +b.dataset.g; store.set('goal', goal); renderMe(); }));
   photoUrls.forEach((u) => URL.revokeObjectURL(u)); photoUrls = [];
   let ph = []; try { ph = await S.photos.all(); } catch {}
@@ -833,7 +841,7 @@ async function renderMe() {
   $('#setvoice').onchange = (e) => { settings = { ...S0(), voice: e.target.checked }; store.set('settings', settings); };
   $('#tips').onclick = openTips;
   const s0 = S0();
-  $('#privacy').innerHTML = `<div class="hrow" style="min-height:58px"><span style="font-weight:700">Keep walk history<small style="display:block;font-weight:400;font-size:13px;color:var(--muted)">Older walks are deleted automatically</small></span><div class="seg" role="group" aria-label="Keep walk history for"><button data-k="30" aria-pressed="${s0.keep === 30}">30 days</button><button data-k="365" aria-pressed="${s0.keep === 365}">1 year</button></div></div>
+  $('#privacy').innerHTML = `<div class="hrow" style="min-height:58px"><span style="font-weight:700">Keep walk history<small style="display:block;font-weight:400;font-size:0.765rem;color:var(--muted)">Older walks are deleted automatically</small></span><div class="seg" role="group" aria-label="Keep walk history for"><button data-k="30" aria-pressed="${s0.keep === 30}">30 days</button><button data-k="365" aria-pressed="${s0.keep === 365}">1 year</button></div></div>
    <button class="opt" id="mydata">${ICON.file}<span><b>Download my data</b><small>Everything Detour keeps, in one file</small></span></button>
    <button class="opt" id="wipe">${ICON.trash}<span><b>Delete everything</b><small>Walks, photos, home, reports and settings on this phone</small></span></button>`;
   $$('#privacy [data-k]').forEach((b) => (b.onclick = () => { settings = { ...S0(), keep: +b.dataset.k }; store.set('settings', settings); applyRetention(); store.set('history', hist); renderMe(); }));
@@ -858,7 +866,7 @@ function openTips() {
    <li>${ICON.warn}<span><b>Trust what you see</b><small>The map can be out of date. If a path looks closed, flooded or unsafe, turn back and report it.</small></span></li>
    <li>${ICON.phone}<span><b>Keep your phone charged</b><small>GPS and a lit screen use battery. Carry a power bank on longer walks.</small></span></li>
    <li>${ICON.cross}<span><b>In an emergency</b><small>Call 999 or 112. Near the coast or water, ask for the coastguard.</small></span></li></ul>
-   ${prefs.dog ? `<h3 style="font-size:17px;margin:4px 0 0">With ${dogName()}</h3><ul class="pl-list">
+   ${prefs.dog ? `<h3 style="font-size:1rem;margin:4px 0 0">With ${dogName()}</h3><ul class="pl-list">
    <li>${ICON.warn}<span><b>Cows and sheep</b><small>Keep a short lead in fields with livestock. If cattle chase you, let go of the lead. Never get between cows and their calves.</small></span></li>
    <li>${ICON.sun}<span><b>Heat</b><small>If the pavement is too hot for the back of your hand after 7 seconds, it's too hot for paws. Walk early or late on warm days.</small></span></li>
    <li>${ICON.drop}<span><b>Water</b><small>Bring water. Avoid letting your dog drink from or swim in still water in summer: it can carry toxic blue-green algae.</small></span></li>

@@ -15,24 +15,28 @@
 <meta name="apple-mobile-web-app-title" content="Detour">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
 <link rel="stylesheet" href="app.css">
+<script>
+// Dynamic Type: start from the size iPhone uses for body text (17px at the default setting), kept between 14px and 26px.
+(function () { try { var d = document.createElement('div'); d.style.font = '-apple-system-body'; if (!d.style.font) return; document.documentElement.appendChild(d); var s = parseFloat(getComputedStyle(d).fontSize); d.remove(); if (s) document.documentElement.style.fontSize = Math.min(26, Math.max(14, s)) + 'px'; } catch (e) {} })();
+</script>
 </head>
 <body>
 <main class="app">
 
 <section class="view" id="v-walk">
  <div class="mapwrap">
-  <div id="map" aria-label="Map"></div>
+  <div id="map" role="img" aria-label="Map of the area and your route. The route and directions are also in the panel below."></div>
   <div class="pills" id="pills">
    <div class="pill"><span class="logo"><svg width="22" height="22" viewBox="0 0 34 34" aria-hidden="true"><path d="M17 30C10 30 5 25 5 18S10 5 17 5c5 0 9 3 11 7" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/><circle cx="28" cy="18" r="4.5" fill="#bfe9cf"/></svg></span><b>Detour</b></div>
   </div>
   <div class="rcard" id="rcard" hidden></div>
   <div class="status" id="status" role="status" hidden></div>
-  <div class="wcard" id="wcard" hidden><div class="wico"><svg class="ic" id="warr" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4M6 10l6-6 6 6"/></svg></div><div><h2 id="wtitle">Head off</h2><p id="wsub"></p></div></div>
-  <div class="offroute" id="offroute" hidden><b>You're off the route</b><div class="row2"><button class="btn" id="rejoin">Route me back</button><button class="btn home" id="offhome">Head home</button></div></div>
+  <div class="wcard" id="wcard" role="region" aria-label="Next direction" hidden><div class="wico"><svg class="ic" id="warr" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4M6 10l6-6 6 6"/></svg></div><div><h2 id="wtitle">Head off</h2><p id="wsub"></p></div></div>
+  <div class="offroute" id="offroute" role="alert" hidden><b>You're off the route</b><div class="row2"><button class="btn" id="rejoin">Route me back</button><button class="btn home" id="offhome">Head home</button></div></div>
   <div class="pickbar" id="pickbar" hidden><span id="picktxt">Tap the map</span><button id="pickx">Cancel</button></div>
   <button class="mapbtn" id="fullbtn" aria-label="Bigger map" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
   <div class="fullbar" id="fullbar" hidden></div>
@@ -103,6 +107,7 @@
  </div>
 </section>
 
+<div class="vh-only" id="srp" aria-live="polite"></div><div class="vh-only" id="sra" aria-live="assertive"></div>
 <nav class="tabs" aria-label="Sections">
  <button data-v="walk" aria-current="page"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20a8 8 0 1 1 8-8"/><circle cx="20" cy="16" r="2"/></svg>Walk</button>
  <button data-v="saved"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>Your walks</button>
