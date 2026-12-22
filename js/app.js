@@ -1,14 +1,39 @@
 import * as O from './osm.js';
 import * as S from './services.js';
 import { addBasemap } from './basemap.js';
+import * as X from './extras.js';
 
 const L = window.L;
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const km = (m) => (m / 1000).toFixed(1).replace(/\.0$/, '') + ' km';
+/* ---------- region and units: UK, US, Canada and elsewhere ---------- */
+// Where you are decides the emergency number and local wording; the phone's language is the fallback.
+const LANG_REG = (navigator.language || 'en-GB').split('-')[1] || 'GB';
+let regionPt = null;
+function region() {
+  const p = regionPt;
+  if (p && p.lat != null) {
+    if (p.lat >= 49.8 && p.lat <= 61 && p.lon >= -8.7 && p.lon <= 1.9) return 'GB';
+    if (p.lon < -52 && p.lon > -170 && p.lat > 14 && p.lat < 84) return p.lat >= 49 || LANG_REG === 'CA' ? 'CA' : 'US';
+    return 'XX';
+  }
+  return ['GB', 'US', 'CA'].includes(LANG_REG) ? LANG_REG : 'XX';
+}
+const EMERG = {
+  GB: { n: '999', also: '112 also works.', mute: "If you can't speak, stay on the line and press 55 when asked.", water: 'coastguard', strays: "the council's dog warden and local vets" },
+  US: { n: '911', also: '', mute: "If you can't speak, stay on the line so they can try to find you. In many areas you can also text 911.", water: 'Coast Guard', strays: 'local animal control, shelters and vets' },
+  CA: { n: '911', also: '', mute: "If you can't speak, stay on the line so they can try to find you. In some areas you can also text 911.", water: 'Coast Guard', strays: 'local animal services, shelters and vets' },
+  XX: { n: '112', also: 'If 112 does not work here, use the local emergency number.', mute: "If you can't speak, stay on the line.", water: 'coastguard', strays: 'local animal services and vets' },
+};
+const em = () => EMERG[region()];
+// Units: miles and °F in the US by default, kilometres and °C elsewhere; changeable in You.
+const imperial = () => { const u = store.get('units', 'auto'); return u === 'auto' ? region() === 'US' : u === 'imperial'; };
+const tmp = (c) => (imperial() ? Math.round((c * 9) / 5 + 32) + '°F' : c + '°C');
+const gustTxt = (mph) => (region() === 'GB' || region() === 'US' || imperial() ? mph + ' mph' : Math.round(mph * 1.609) + ' km/h');
+const km = (m) => (imperial() ? (m / 1609.344).toFixed(1).replace(/\.0$/, '') + ' mi' : (m / 1000).toFixed(1).replace(/\.0$/, '') + ' km');
 const mins = (m) => Math.max(1, Math.round((m / 1000) * 12.5)); // 4.8 km/h
 const hm = (d) => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-const dstr = (d) => (d >= 1000 ? km(d) : Math.max(10, Math.round(d / 10) * 10) + ' m');
+const dstr = (d) => (imperial() ? (d >= 161 ? km(d) : Math.max(30, Math.round((d * 3.281) / 10) * 10) + ' ft') : d >= 1000 ? km(d) : Math.max(10, Math.round(d / 10) * 10) + ' m');
 const P = (v) => Math.round(v * 100) + '%';
 const tick = () => new Promise((r) => { let d = false; const go = () => { if (!d) { d = true; r(); } }; requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 80); }); // let the screen update before heavy work
 const lcFirst = (s) => s[0].toLowerCase() + s.slice(1);
@@ -252,8 +277,11 @@ async function ensureGraph(c, len) {
   graph = g; area = { lat: c.lat, lon: c.lon, r };
   S.areas.put(c, r, data);
 }
+let lastImp = null;
 function setStart(s) {
-  start = s;
+  start = s; if (s.lat != null) regionPt = { lat: s.lat, lon: s.lon };
+  // once we know the country, show the right units (miles in the US)
+  if (lastImp !== imperial()) { const first = lastImp === null && !store.get('dist', null); lastImp = imperial(); if (first) D = imperial() ? 2 * 1609.344 : 3000; if (mode === 'd') distSlider(); upd(); renderPicks(); }
   $('#fromv').textContent = s.kind === 'gps' ? 'your location' : s.name;
   prevRoutes = [];
   plan(false);
@@ -330,7 +358,7 @@ function fromLabel(s) { return s.kind === 'gps' ? 'your location' : s.kind === '
 function wxText(w) {
   if (!w) return 'Weather unavailable right now';
   const n = w.now;
-  return `${n.temp}°C, ${S.wxWord(n.code)}${w.heavy ? ', heavy rain' : w.wet ? ', some rain' : ''}${w.gust ? `, gusts to ${w.gmax} mph` : ''}${w.ice ? ', icy patches likely' : ''}`;
+  return `${tmp(n.temp)}, ${S.wxWord(n.code)}${w.heavy ? ', heavy rain' : w.wet ? ', some rain' : ''}${w.gust ? `, gusts to ${gustTxt(w.gmax)}` : ''}${w.ice ? ', icy patches likely' : ''}`;
 }
 function drawCard() {
   const st = cur.st, hide = cur.mystery && !cur.revealed, home_ = cur.from.kind === 'home', s = sunToday(), now = new Date(), back = new Date(+now + mins(cur.len) * 6e4), by = home_ ? 'Back by' : 'Finish by';
@@ -348,7 +376,7 @@ function drawSum() {
   const adj = w ? [w.ice && 'avoids steps and goes easy on footpaths', (w.heavy || w.wet) && 'avoids muddy unpaved paths where it can', w.gust && 'keeps off open paths where it can'].filter(Boolean) : [];
   const steps = hide ? [] : O.directions(graph, cur.path, { darkAt: (d) => darkAt(new Date(Date.now() + mins(d) * 6e4)), hazards: hazMap(), back: cur.from.kind === 'home' ? 'Arrive back home' : 'Arrive back at the start', dog: !!cur.pois });
   const darkBox = dark && !cur.title ? (prefs.lit ? (1 - st.lit < 0.08 ? `<div class="safe">${ICON.shield}<span>It's dark, so this route sticks to lit streets as far as the map knows.</span></div>` : `<div class="dusk"><b>Unlit paths in the dark</b><span>${P(1 - st.lit)} of this route has no street lighting${cur.vias.length ? ', because of your stops' : ''}. ${cur.vias.length ? 'Pick a stop on a lit street, or bring a torch.' : 'Try New route, or bring a torch.'}</span></div>`) : `<div class="dusk"><b>Walking in the dark?</b><span>${P(1 - st.lit)} of this route has no street lighting.</span><button class="btn" id="golit">Switch to well-lit streets</button></div>`) : '';
-  const wxBox = w && w.warn ? `<div class="dusk"><b>Weather to watch</b>${w.ice ? `<span>Down to ${w.minT}°C while you're out. Bridges, steps and footpaths ice over first.</span>` : ''}${w.heavy ? `<span>Heavy rain from ${hm(new Date(w.heavy.t))}. Riverside and unpaved paths can flood.</span>` : ''}${w.gust ? `<span>Gusts up to ${w.gmax} mph. Branches can come down under trees.</span>` : ''}${!cur.title && adj.length ? `<span>This route already ${andList(adj)}.</span>` : ''}${bt && !hot ? `<span><b>It looks better from ${hm(bt)}</b>: dry, calmer and above freezing.</span>` : ''}</div>` : '';
+  const wxBox = w && w.warn ? `<div class="dusk"><b>Weather to watch</b>${w.ice ? `<span>Down to ${tmp(w.minT)} while you're out. Bridges, steps and footpaths ice over first.</span>` : ''}${w.heavy ? `<span>Heavy rain from ${hm(new Date(w.heavy.t))}. Riverside and unpaved paths can flood.</span>` : ''}${w.gust ? `<span>Gusts up to ${gustTxt(w.gmax)}. Branches can come down under trees.</span>` : ''}${!cur.title && adj.length ? `<span>This route already ${andList(adj)}.</span>` : ''}${bt && !hot ? `<span><b>It looks better from ${hm(bt)}</b>: dry, calmer and above freezing.</span>` : ''}</div>` : '';
   const dogBox = cur.pois ? dogSafety(st, w, hot, bt) : '';
   const pr = cur.prof;
   const height = pr ? `<div class="hrow" style="margin-bottom:4px"><h3 style="font-size:1rem">Height</h3><span class="note" style="margin:0">${pr.climb} m of climbing</span></div><div class="prof" id="prof"></div>${pr.steep.length ? `<p class="note" style="margin-top:-8px">Orange marks steep sections${w && w.ice ? ', which ice over first' : ''}.${prefs.flat ? '' : ' Tap Flat to avoid hills and steps.'}</p>` : ''}` : pr === false ? '' : '<p class="note">Checking the hills…</p>';
@@ -378,7 +406,7 @@ function dogSafety(st, w, hot, bt) {
   if (ps.park.length) items.push(`${ICON.leaf}<span><b>${ps.park.map((p) => esc(p.name || 'Dog park')).join(', ')}</b><small>A fenced dog area near the route, good for time off the lead.</small></span>`);
   if (cur.dark) items.push(`${ICON.lamp}<span><b>Make ${n} easy to see</b><small>A light-up collar or reflective lead helps drivers and cyclists spot your dog in the dark.</small></span>`);
   if (w && w.frost) items.push(`${ICON.cloud}<span><b>Grit and ice</b><small>Road grit stings paws. Wipe ${n}'s paws when you get home, and keep off frozen ponds.</small></span>`);
-  const heat = hot ? `<div class="dusk"><b>Too warm for paws?</b><span>Up to ${w.maxT}°C while you're out. Tarmac gets much hotter than the air. Put the back of your hand on the pavement for 7 seconds: if it's too hot for you, it's too hot for ${n}.</span><span>This route already sticks to grass and earth paths where it can.</span>${bt ? `<span><b>It's cooler from ${hm(bt)}</b>. Early morning and evening are best.</span>` : '<span>Early morning and late evening are the coolest times. Bring water and keep it short.</span>'}</div>` : '';
+  const heat = hot ? `<div class="dusk"><b>Too warm for paws?</b><span>Up to ${tmp(w.maxT)} while you're out. Tarmac gets much hotter than the air. Put the back of your hand on the pavement for 7 seconds: if it's too hot for you, it's too hot for ${n}.</span><span>This route already sticks to grass and earth paths where it can.</span>${bt ? `<span><b>It's cooler from ${hm(bt)}</b>. Early morning and evening are best.</span>` : '<span>Early morning and late evening are the coolest times. Bring water and keep it short.</span>'}</div>` : '';
   return `${heat}<h3 style="font-size:1rem;margin:4px 0 0">Walking with ${n}</h3><ul class="pl-list" style="margin-top:8px">${items.map((i) => `<li>${i}</li>`).join('')}</ul>`;
 }
 const bar = (l, v, c) => `<div class="bar"><span>${l}</span><i><b style="width:${P(v)};background:${c}"></b></i><span>${P(v)}</span></div>`;
@@ -509,7 +537,7 @@ function setNavPath(path, opts = {}) {
 function beginWalk(preview) {
   if (!cur || !graph) return;
   if (!preview) askCompass();
-  nav = { preview, t0: Date.now(), done: 0, doneKeys: new Set(), headingHome: false, simD: 0 };
+  nav = { preview, t0: Date.now(), done: 0, doneKeys: new Set(), headingHome: false, simD: 0, routePts: cur.path.map((i) => ({ lat: graph.nodes[i].lat, lon: graph.nodes[i].lon })) };
   setNavPath(cur.path);
   document.body.classList.add('walking');
   $('#controls').hidden = true; $('#walking').hidden = false; $('#sum').hidden = true; $('#rcard').hidden = true; $('#pills').hidden = true; $('#wcard').hidden = false;
@@ -568,8 +596,8 @@ function onPos(p, sim) {
   if (hide) { const a = posAt(dist), b = []; for (let d = dist; d <= Math.min(total, dist + 150); d += 10) b.push(ll(posAt(d))); lay.route.clearLayers(); if (b.length > 1) L.polyline([ll(a), ...b], { className: 'ahd', weight: 5, dashArray: '1 9', lineCap: 'round', interactive: false }).addTo(lay.route); }
   if (!nav.preview || S0().voice) {
     const say = s.warn || (hide && !s.end) ? s.v : s.t;
-    if (to <= (s.warn ? 90 : 60) && to > 20 && !nav.said.has(si + 'f')) { nav.said.add(si + 'f'); speak(`In ${dstr(to)}, ${lcFirst(say)}`); }
-    else if (to <= 20 && !nav.said.has(si + 'n') && !s.end) { nav.said.add(si + 'n'); nav.said.add(si + 'f'); speak(say); }
+    if (to <= (s.warn ? 90 : 60) && to > 20 && !nav.said.has(si + 'f')) { nav.said.add(si + 'f'); speak(`In ${dstr(to)}, ${lcFirst(say)}`); if (!nav.preview && !s.end) X.buzz(s.warn ? 'warn' : 'turn'); }
+    else if (to <= 20 && !nav.said.has(si + 'n') && !s.end) { nav.said.add(si + 'n'); nav.said.add(si + 'f'); speak(say); if (!nav.preview) X.buzz(s.warn ? 'warn' : 'turn'); }
   }
   const atStart = O.hav(p, nav.pts[nav.pts.length - 1]) < 60;
   if (dist >= total - 30 && (atStart || nav.preview)) finishWalk(true);
@@ -634,7 +662,7 @@ function finishWalk(arrived) {
   if (!preview && !tooShort) {
     for (const k of n.doneKeys) { const e = graph.byOsm.get(k); if (!e) continue; if (!walked.has(k)) fresh += e.len; const a = graph.nodes[e.a], b = graph.nodes[e.b]; walked.set(k, [+a.lat.toFixed(6), +a.lon.toFixed(6), +b.lat.toFixed(6), +b.lon.toFixed(6), Math.round(e.len)]); }
     store.set('walked', [...walked]);
-    hist.unshift({ t: Date.now(), len: walkedM, mins: minsTaken, fresh: walkedM ? fresh / walkedM : 0, name: cur.title || '', dark: darkAt(new Date()), lit: prefs.lit });
+    hist.unshift({ t: Date.now(), len: walkedM, mins: minsTaken, fresh: walkedM ? fresh / walkedM : 0, name: cur.title || '', dark: darkAt(new Date()), lit: prefs.lit, dog: !!cur.pois });
     applyRetention(); store.set('history', hist);
     const k = wkKey(Date.now()); weeks[k] = (weeks[k] || 0) + 1; store.set('weeks', weeks);
     drawWalked();
@@ -645,10 +673,48 @@ function finishWalk(arrived) {
   drawMe();
   if (tooShort) { openSheet(`<h2>Walk ended</h2><p class="lead">You'd only gone ${Math.round(walkedM)} m, so Detour hasn't added it to your history.</p><button class="btn go wide" data-close>OK</button>`); return; }
   if (preview) { openSheet(`<h2>Preview finished</h2><p class="lead">That's how Detour guides you. On a real walk it follows your GPS, speaks each turn and keeps your screen on.</p><button class="btn go wide" data-close>OK</button>`); return; }
-  openSheet(`<h2>${arrived ? 'Walk done' : 'Walk ended'}</h2>${cut ? '<p class="lead">You headed back early. That\'s always the right call when something feels off.</p>' : ''}<p class="lead">${km(walkedM)} in ${minsTaken} minute${minsTaken === 1 ? '' : 's'}. ${Math.round((walkedM ? fresh / walkedM : 0) * 100)}% of it was new to you.</p><p>You've walked ${km(exploredM())} of different streets and paths, and done ${weeks[wkKey(Date.now())]} of ${goal} walks this week.</p>
+  const fresh_ = walkedM ? fresh / walkedM : 0;
+  const before = store.get('badges', []), now = X.earned(X.badgeStats({ hist, exploredM: exploredM(), streak: streak(), photos: store.get('photoCount', 0) }));
+  const newB = X.BADGES.filter((b) => now.includes(b.id) && !before.includes(b.id));
+  store.set('badges', now);
+  if (arrived || newB.length) X.celebrate();
+  const goalHit = weeks[wkKey(Date.now())] === goal;
+  openSheet(`<h2>${arrived ? 'Walk done' : 'Walk ended'}</h2>${goalHit ? `<div class="safe">${ICON.check}<span><b>Weekly goal reached.</b> ${goal} walks this week.</span></div>` : ''}${newB.map((b) => `<div class="badge-new">${badgeIcon(b.id)}<span><b>New badge: ${esc(b.t)}</b><small>${esc(b.d)}</small></span></div>`).join('')}${cut ? '<p class="lead">You headed back early. That\'s always the right call when something feels off.</p>' : ''}<p class="lead">${km(walkedM)} in ${minsTaken} minute${minsTaken === 1 ? '' : 's'}. ${Math.round((walkedM ? fresh / walkedM : 0) * 100)}% of it was new to you.</p><p>You've walked ${km(exploredM())} of different streets and paths, and done ${weeks[wkKey(Date.now())]} of ${goal} walks this week.</p>
    <div class="fld">Add a photo to your diary<label class="pick"><input type="file" id="dph" accept="image/*"><span id="dphl">Choose a photo</span></label></div><p class="note" style="margin-top:-6px">It's pinned where you are now. Photos stay on this phone.</p>
+   <button class="btn go wide" id="sharew">${ICON.share}Share this walk</button><p class="note">Makes a picture for stories with your walk's shape and numbers. The first and last 400 m are left off, so it never shows where you live.</p>
    <button class="btn wide" data-close>Close</button>`);
+  $('#sharew').onclick = () => shareWalk({ pts: n.routePts, title: cur.title || `My ${km(walkedM)} Detour`, lines: [km(walkedM), `${minsTaken} min${minsTaken === 1 ? '' : 's'} · ${Math.round(fresh_ * 100)}% new to me`] });
+  renderPicks();
   $('#dph').onchange = (e) => addPhoto(e.target.files[0], here || start0, () => { $('#dphl').textContent = 'Added. Choose another'; });
+}
+async function shareWalk({ pts, title, lines }) {
+  const b = $('#sharew'); if (b) { b.disabled = true; b.lastChild.textContent = 'Making your picture…'; }
+  try {
+    const blob = await X.shareCard({ pts: trimEnds(pts || []), title, lines, date: new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }) });
+    const file = new File([blob], 'detour-walk.png', { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: 'My walk' });
+    else { const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = 'detour-walk.png'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); toast('Picture saved'); }
+  } catch (e) { if (e && e.name !== 'AbortError') toast("Couldn't make the picture"); }
+  if (b) { b.disabled = false; b.lastChild.textContent = 'Share this walk'; }
+}
+const BADGE_ICONS = { first: '<path d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14z"/>', k10: '<path d="M4 18h16M7 18V9M12 18V5M17 18v-6"/>', k50: '<path d="M4 18h16M7 18V9M12 18V5M17 18v-6"/>', k100: '<path d="M4 18h16M7 18V9M12 18V5M17 18v-6"/>', long: '<path d="M3 19l6-9 4 5 3-4 5 8z"/>', trail: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>', explore: '<path d="M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2z"/><path d="M9 4v14M15 6v14"/>', streak: '<path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-3 2-4 2-6 1 1 2 2 3 2 0-2-1-4 0-6z"/>', early: '<circle cx="12" cy="14" r="4"/><path d="M12 4v3M4 14h2M18 14h2M6.3 8.3l1.4 1.4M17.7 8.3l-1.4 1.4M3 20h18"/>', night: '<path d="M9 21h6M12 17v4M8 9a4 4 0 1 1 8 0c0 3-2 4-2 8h-4c0-4-2-5-2-8z"/>', dog: '<circle cx="7" cy="10" r="1.8"/><circle cx="11" cy="6.5" r="1.8"/><circle cx="16" cy="7.5" r="1.8"/><circle cx="18.5" cy="12" r="1.8"/><path d="M9 19c-2 0-2.5-2-1.2-3.6 1.4-1.8 2.4-3.4 4.4-3.4s3.2 1.6 4.4 3.4C17.8 17 17 19 15 19c-1.3 0-2-.6-3-.6s-1.7.6-3 .6z"/>', photo: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', five: '<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>' };
+const badgeIcon = (id) => `<span class="bico">${ico(BADGE_ICONS[id] || BADGE_ICONS.five)}</span>`;
+/* ---------- quick picks: shaped by the time of day and your habits ---------- */
+function renderPicks() {
+  const el = $('#picks'); if (!el) return;
+  const ps = X.quickPicks({ hist, hour: new Date().getHours(), imperial: imperial() });
+  el.innerHTML = ps.map((q, i) => `<button class="chip pick-c" data-q="${i}">${esc(q.label)}${q.dist && q.k === 'usual' ? ` · ${km(q.dist)}` : ''}</button>`).join('');
+  $$('#picks [data-q]').forEach((b) => (b.onclick = () => applyPick(ps[+b.dataset.q])));
+}
+function applyPick(q) {
+  const want = q.mins ? 't' : 'd';
+  if (want !== mode) { mode = want; $('#byd').setAttribute('aria-pressed', mode === 'd'); $('#byt').setAttribute('aria-pressed', mode === 't'); if (mode === 't') { kmEl.min = 15; kmEl.max = 120; kmEl.step = 5; $('#kml').textContent = 'How long?'; } else { $('#kml').textContent = 'How far?'; } }
+  if (q.mins) kmEl.value = q.mins;
+  if (q.dist) { D = q.dist; distSlider(); }
+  upd(); store.set('dist', D);
+  if (q.fresh) { prefs.fresh = true; prefs.scenic = true; $$('#prefs .chip[data-p]').forEach((c) => c.setAttribute('aria-pressed', prefs[c.dataset.p])); store.set('prefs', prefs); }
+  plan(!!q.fresh);
+  toast(q.label);
 }
 async function addPhoto(file, p, done) {
   if (!file || !p) return;
@@ -709,9 +775,10 @@ function openHelp() {
   const where = p && p.lat != null ? `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}` : 'unknown';
   const link = p && p.lat != null ? `https://www.google.com/maps?q=${p.lat.toFixed(5)},${p.lon.toFixed(5)}` : '';
   const txt = `I need help. This is where I am: ${link}`;
-  openSheet(`<h2>Get help</h2><p class="sub">If you or someone else is in danger, call 999.</p>
-   <a class="btn go wide" href="tel:999" style="margin-top:14px">${ICON.phone}Call 999</a>
-   <p class="note">If you can't speak, stay on the line and press 55 when asked. 112 also works on UK and European phones.</p>
+  const E = em();
+  openSheet(`<h2>Get help</h2><p class="sub">If you or someone else is in danger, call ${E.n}.</p>
+   <a class="btn danger wide" href="tel:${E.n}" style="margin-top:14px">${ICON.phone}Call ${E.n}</a>
+   <p class="note">${E.mute} ${E.also}</p>
    <div class="tip">${ICON.pin}<span>Your location<small>${esc(where)}${here && here.acc ? `, accurate to about ${Math.round(here.acc)} m` : ''}</small></span></div>
    <button class="btn wide" id="sloc">${ICON.share}Send my location</button>
    ${nav && !nav.headingHome ? `<button class="btn home wide" id="hh2" style="margin-top:10px">${ICON.home}${cur.from.kind === 'home' ? 'Head home now' : 'Head back to the start now'}</button>` : ''}`);
@@ -735,10 +802,10 @@ function openLost() {
   openSheet(`<h2>Lost ${n}?</h2><ul class="pl-list">
    <li>${ICON.pin}<span><b>Stay near where you lost them</b><small>Dogs often come back to the last place they saw you. Call their name calmly, and don't chase: they may run further.</small></span></li>
    <li>${ICON.home}<span><b>Get someone home</b><small>Many dogs head home. Ask someone to wait there, or leave a door to a safe garden open.</small></span></li>
-   <li>${ICON.phone}<span><b>Call the council's dog warden and local vets</b><small>Found dogs are usually taken to one of these first.</small></span></li>
+   <li>${ICON.phone}<span><b>Call ${em().strays}</b><small>Found dogs are usually taken to one of these first.</small></span></li>
    <li>${ICON.file}<span><b>Report them missing to the microchip database</b><small>So whoever scans the chip knows to call you.</small></span></li>
    <li>${ICON.share}<span><b>Post in local groups</b><small>With a recent photo and where they were last seen.</small></span></li>
-   <li>${ICON.warn}<span><b>Stay safe yourself</b><small>Don't follow your dog onto roads, railways, cliffs or into water. Call 999 if a person is in danger.</small></span></li></ul>
+   <li>${ICON.warn}<span><b>Stay safe yourself</b><small>Don't follow your dog onto roads, railways, cliffs or into water. Call ${em().n} if a person is in danger.</small></span></li></ul>
    <button class="btn go wide" id="lostloc">${ICON.share}Send where they went missing</button>`);
   const p = here || start;
   $('#lostloc').onclick = () => shareOrCopy(`${dog.name || 'My dog'} has gone missing near here: ${p && p.lat != null ? `https://www.openstreetmap.org/?mlat=${p.lat.toFixed(5)}&mlon=${p.lon.toFixed(5)}#map=17/${p.lat.toFixed(5)}/${p.lon.toFixed(5)}` : ''} . Please call me if you see them.`, 'Lost dog');
@@ -746,16 +813,18 @@ function openLost() {
 
 /* ---------- controls ---------- */
 const kmEl = $('#km');
+const UNIT = () => (imperial() ? 1609.344 : 1000);
+function distSlider() { const mi = imperial(); kmEl.min = mi ? 0.5 : 1; kmEl.max = mi ? 6 : 10; kmEl.step = mi ? 0.25 : 0.5; const st = +kmEl.step; kmEl.value = Math.min(+kmEl.max, Math.max(+kmEl.min, Math.round(D / UNIT() / st) * st)); }
 function upd() {
   const v = +kmEl.value;
-  if (mode === 'd') { D = v * 1000; $('#kmv').textContent = km(D); $('#kmt').textContent = 'about ' + mins(D) + ' min'; }
+  if (mode === 'd') { D = v * UNIT(); $('#kmv').textContent = km(D); $('#kmt').textContent = 'about ' + mins(D) + ' min'; }
   else { D = (v / 12.5) * 1000; $('#kmv').textContent = v + ' min'; $('#kmt').textContent = 'about ' + km(D); }
 }
 function setMode(m) {
   if (m === mode) return; mode = m;
   $('#byd').setAttribute('aria-pressed', m === 'd'); $('#byt').setAttribute('aria-pressed', m === 't');
   if (m === 't') { kmEl.min = 15; kmEl.max = 120; kmEl.step = 5; kmEl.value = Math.min(120, Math.max(15, Math.round((D / 1000) * 12.5 / 5) * 5)); $('#kml').textContent = 'How long?'; }
-  else { kmEl.min = 1; kmEl.max = 10; kmEl.step = 0.5; kmEl.value = Math.min(10, Math.max(1, Math.round(D / 500) / 2)); $('#kml').textContent = 'How far?'; }
+  else { distSlider(); $('#kml').textContent = 'How far?'; }
   upd(); plan(false);
 }
 $('#byd').onclick = () => setMode('d'); $('#byt').onclick = () => setMode('t');
@@ -804,12 +873,20 @@ const monday = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate
 const wkKey = (t) => { const d = monday(t); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
 const exploredM = () => { let s = 0; for (const v of walked.values()) s += v[4] || 0; return s; };
 function streak() { let s = 0, t = Date.now(); if ((weeks[wkKey(t)] || 0) >= goal) s++; for (t -= 6048e5; (weeks[wkKey(t)] || 0) >= goal; t -= 6048e5) s++; return s; }
+function weekRecap() {
+  const k = wkKey(Date.now()), lk = wkKey(Date.now() - 6048e5);
+  const sum = (key) => hist.filter((h) => wkKey(h.t) === key).reduce((a, h) => a + h.len, 0);
+  const a = sum(k), b = sum(lk);
+  if (!a && !b) return '';
+  const diff = b ? Math.round(((a - b) / b) * 100) : null;
+  return `<p class="note" style="margin:10px 0 0">This week: <b>${km(a)}</b> walked${diff == null ? '' : diff >= 0 ? `, up ${diff}% on last week` : `, ${-diff}% less than last week. Rest weeks count too`}.</p>`;
+}
 function applyRetention() { const keep = S0().keep * 864e5; hist = hist.filter((h) => Date.now() - h.t < keep); }
 let mmap = null, mlay = null, photoUrls = [];
 async function renderMe() {
   const tot = hist.reduce((a, h) => a + h.len, 0);
   $('#mh1').textContent = walked.size ? `${km(exploredM())} of streets explored` : 'You';
-  $('#msub').textContent = walked.size ? 'Every different street and path you\'ve walked with Detour.' : 'Your walks, goals and photos. All of it stays on this phone.';
+  $('#msub').textContent = walked.size ? 'Every different street and path you\'ve walked with Detour.' : 'Your walks, goals and photos. All of it is kept on this phone, not on any server.';
   if (!mmap) {
     mmap = L.map('mmap', { zoomControl: false, attributionControl: true }).setView(home ? [home.lat, home.lon] : here ? ll(here) : [54, -2.5], home || here ? 14 : 6);
     addBasemap(mmap);
@@ -821,10 +898,13 @@ async function renderMe() {
   if (segs.length) { const pl = L.polyline(segs, { className: 'mwk', weight: 4, interactive: false }).addTo(mlay); mmap.fitBounds(pl.getBounds(), { padding: [20, 20], maxZoom: 16 }); }
   const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], m = monday(Date.now()), ti = (new Date().getDay() + 6) % 7, n = weeks[wkKey(Date.now())] || 0, st = streak();
   $('#goal').innerHTML = `<div class="stats"><div><b>${hist.length}</b><span>walks</span></div><div><b>${km(tot)}</b><span>walked</span></div><div><b>${km(exploredM())}</b><span>different streets</span></div></div>
-   <div class="goal"><div class="hrow"><b style="font-size:1rem">Weekly goal</b><div class="seg" role="group" aria-label="Walks a week">${[2, 3, 5].map((g) => `<button data-g="${g}" aria-pressed="${goal === g}" aria-label="${g} walks a week">${g}</button>`).join('')}</div></div><p class="big"><b>${n} of ${goal}</b>walks this week${st ? `, ${st}-week streak` : ''}</p><div class="days">${days.map((l, i) => { const d = new Date(m); d.setDate(m.getDate() + i); const on = hist.some((h) => new Date(h.t).toDateString() === d.toDateString()); return `<span class="${on ? 'on' : ''}${ti === i ? ' td' : ''}"><i></i>${l}</span>`; }).join('')}</div><p class="note" style="margin-bottom:0">Goals are weekly, so a wet or dark evening never breaks your streak. Skip any walk that doesn't feel safe.</p></div>`;
+   <div class="goal"><div class="hrow"><b style="font-size:1rem">Weekly goal</b><div class="seg" role="group" aria-label="Walks a week">${[2, 3, 5].map((g) => `<button data-g="${g}" aria-pressed="${goal === g}" aria-label="${g} walks a week">${g}</button>`).join('')}</div></div><p class="big"><b>${n} of ${goal}</b>walks this week${st ? `, ${st}-week streak` : ''}</p><div class="days">${days.map((l, i) => { const d = new Date(m); d.setDate(m.getDate() + i); const on = hist.some((h) => new Date(h.t).toDateString() === d.toDateString()); return `<span class="${on ? 'on' : ''}${ti === i ? ' td' : ''}"><i></i>${l}</span>`; }).join('')}</div>${weekRecap()}<p class="note" style="margin-bottom:0">Goals are weekly, so a wet or dark evening never breaks your streak. Skip any walk that doesn't feel safe.</p></div>`;
   $$('#goal [data-g]').forEach((b) => (b.onclick = () => { goal = +b.dataset.g; store.set('goal', goal); renderMe(); }));
   photoUrls.forEach((u) => URL.revokeObjectURL(u)); photoUrls = [];
   let ph = []; try { ph = await S.photos.all(); } catch {}
+  store.set('photoCount', ph.length);
+  { const st = X.badgeStats({ hist, exploredM: exploredM(), streak: streak(), photos: ph.length }), got = X.earned(st); store.set('badges', got);
+    $('#badges').innerHTML = `<p class="note" style="margin-top:0">${got.length} of ${X.BADGES.length} earned</p><div class="badges">${X.BADGES.map((b) => `<div class="badge${got.includes(b.id) ? '' : ' off'}">${badgeIcon(b.id)}<b>${esc(b.t)}</b><small>${esc(b.d)}</small></div>`).join('')}</div>`; }
   ph.forEach((p, i) => { L.marker([p.lat, p.lon], { icon: L.divIcon({ className: '', html: `<span class="pin-n">${i + 1}</span>`, iconSize: [28, 28] }), keyboard: false }).addTo(mlay); });
   $('#diary').innerHTML = ph.length ? `<div class="diary">${ph.map((p, i) => { const u = URL.createObjectURL(p.blob); photoUrls.push(u); return `<figure><img src="${u}" alt="Photo ${i + 1}"><span class="n">${i + 1}</span><button class="del" data-dd="${esc(p.id)}" aria-label="Delete photo ${i + 1}">×</button><figcaption>${new Date(p.t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}<span>${hm(new Date(p.t))}</span></figcaption></figure>`; }).join('')}</div><p class="note">Only you can see your diary. The numbers match the pins on your map.</p>` : '<p class="note">Take a photo during a walk, or add one when you finish, and it gets pinned to your map. Photos stay on this phone.</p>';
   $$('#diary [data-dd]').forEach((b) => (b.onclick = async () => { await S.photos.del(b.dataset.dd); renderMe(); toast('Photo deleted'); }));
@@ -833,17 +913,22 @@ async function renderMe() {
   const ch = $('#clrhome'); if (ch) ch.onclick = () => { home = null; store.del('home'); if (start.kind === 'home') start.kind = 'place'; renderMe(); toast('Home cleared'); };
   $('#dogbox').innerHTML = `<label class="switch"><input type="checkbox" id="dogon" role="switch"${prefs.dog ? ' checked' : ''}><span>I walk with a dog<small>Plans around cattle grids and stiles, shows water and dog bins, and warns about lead-only paths and hot pavements</small></span></label>
    <label class="fld" style="margin-top:6px">Your dog's name<input id="dogn" maxlength="24" placeholder="Optional" value="${esc(dog.name)}" autocomplete="off"></label>
-   <label class="switch"><input type="checkbox" id="dogs" role="switch"${dog.sensitive ? ' checked' : ''}><span>Feels the heat more<small>Flat-faced, older, a puppy, or thick-coated. Detour warns about heat from 20°C instead of 25°C</small></span></label>`;
+   <label class="switch"><input type="checkbox" id="dogs" role="switch"${dog.sensitive ? ' checked' : ''}><span>Feels the heat more<small>Flat-faced, older, a puppy, or thick-coated. Detour warns about heat from ${tmp(20)} instead of ${tmp(25)}</small></span></label>`;
   $('#dogon').onchange = (e) => setDog(e.target.checked);
   $('#dogn').onchange = (e) => { dog = { ...dog, name: e.target.value.trim() }; store.set('dog', dog); if (cur && !nav) render(false); };
   $('#dogs').onchange = (e) => { dog = { ...dog, sensitive: e.target.checked }; store.set('dog', dog); if (cur && !nav) plan(false); };
-  $('#safety').innerHTML = `<label class="switch"><input type="checkbox" id="setvoice" role="switch"${S0().voice ? ' checked' : ''}><span>Spoken directions<small>Hear each turn and every warning</small></span></label><button class="opt" id="tips">${ICON.shield}<span><b>Safety tips</b><small>Walking alone, after dark, in bad weather</small></span></button><a class="opt" href="tel:999">${ICON.phone}<span><b>Emergency: 999</b><small>Or 112. If you can't speak, press 55 when asked</small></span></a>`;
+  $('#safety').innerHTML = `<label class="switch"><input type="checkbox" id="setvoice" role="switch"${S0().voice ? ' checked' : ''}><span>Spoken directions<small>Hear each turn and every warning</small></span></label><button class="opt" id="tips">${ICON.shield}<span><b>Safety tips</b><small>Walking alone, after dark, in bad weather</small></span></button><a class="opt" href="tel:${em().n}">${ICON.phone}<span><b>Emergency: ${em().n}</b><small>${em().mute}</small></span></a>`;
   $('#setvoice').onchange = (e) => { settings = { ...S0(), voice: e.target.checked }; store.set('settings', settings); };
   $('#tips').onclick = openTips;
   const s0 = S0();
-  $('#privacy').innerHTML = `<div class="hrow" style="min-height:58px"><span style="font-weight:700">Keep walk history<small style="display:block;font-weight:400;font-size:0.765rem;color:var(--muted)">Older walks are deleted automatically</small></span><div class="seg" role="group" aria-label="Keep walk history for"><button data-k="30" aria-pressed="${s0.keep === 30}">30 days</button><button data-k="365" aria-pressed="${s0.keep === 365}">1 year</button></div></div>
+  const uset = store.get('units', 'auto');
+  $('#privacy').innerHTML = `<div class="hrow" style="min-height:58px"><span style="font-weight:700">Units<small style="display:block;font-weight:400;font-size:0.765rem;color:var(--muted)">${imperial() ? 'Miles, feet and °F' : 'Kilometres, metres and °C'}</small></span><div class="seg" role="group" aria-label="Units"><button data-u="auto" aria-pressed="${uset === 'auto'}">Auto</button><button data-u="metric" aria-pressed="${uset === 'metric'}">km</button><button data-u="imperial" aria-pressed="${uset === 'imperial'}">mi</button></div></div>
+   <div class="hrow" style="min-height:58px"><span style="font-weight:700">Keep walk history<small style="display:block;font-weight:400;font-size:0.765rem;color:var(--muted)">Older walks are deleted automatically</small></span><div class="seg" role="group" aria-label="Keep walk history for"><button data-k="30" aria-pressed="${s0.keep === 30}">30 days</button><button data-k="365" aria-pressed="${s0.keep === 365}">1 year</button></div></div>
    <button class="opt" id="mydata">${ICON.file}<span><b>Download my data</b><small>Everything Detour keeps, in one file</small></span></button>
-   <button class="opt" id="wipe">${ICON.trash}<span><b>Delete everything</b><small>Walks, photos, home, reports and settings on this phone</small></span></button>`;
+   <button class="opt" id="wipe">${ICON.trash}<span><b>Delete everything</b><small>Walks, photos, home, reports and settings on this phone</small></span></button>
+   <a class="opt" href="privacy.html">${ICON.shield}<span><b>Privacy notice</b><small>What Detour keeps, what it sends and your rights</small></span></a>
+   <a class="opt" href="terms.html">${ICON.file}<span><b>Terms and safety</b><small>Routes are suggestions. Use your own judgement</small></span></a>`;
+  $$('#privacy [data-u]').forEach((b) => (b.onclick = () => { store.set('units', b.dataset.u); if (mode === 'd') distSlider(); upd(); renderMe(); if (cur && !nav) render(false); }));
   $$('#privacy [data-k]').forEach((b) => (b.onclick = () => { settings = { ...S0(), keep: +b.dataset.k }; store.set('settings', settings); applyRetention(); store.set('history', hist); renderMe(); }));
   $('#mydata').onclick = () => { S.download('detour-data.json', JSON.stringify({ exported: new Date().toISOString(), settings: S0(), home, history: hist, savedWalks: saved.map(({ name, t, len, pts }) => ({ name, saved: new Date(t).toISOString(), metres: Math.round(len), points: pts })), streetsWalked: walked.size, pathReports: hazards, weeklyGoal: goal, weeks, dog, photos: ph.map((p) => ({ taken: new Date(p.t).toISOString(), lat: p.lat, lon: p.lon })) }, null, 2), 'application/json'); toast('Downloaded'); };
   $('#wipe').onclick = () => {
@@ -865,12 +950,12 @@ function openTips() {
    <li>${ICON.cloud}<span><b>Check the weather</b><small>Detour flags ice, heavy rain and strong wind. Footpaths and bridges ice over first.</small></span></li>
    <li>${ICON.warn}<span><b>Trust what you see</b><small>The map can be out of date. If a path looks closed, flooded or unsafe, turn back and report it.</small></span></li>
    <li>${ICON.phone}<span><b>Keep your phone charged</b><small>GPS and a lit screen use battery. Carry a power bank on longer walks.</small></span></li>
-   <li>${ICON.cross}<span><b>In an emergency</b><small>Call 999 or 112. Near the coast or water, ask for the coastguard.</small></span></li></ul>
+   <li>${ICON.cross}<span><b>In an emergency</b><small>Call ${em().n}. Near the coast or water, ask for the ${em().water}.</small></span></li></ul>
    ${prefs.dog ? `<h3 style="font-size:1rem;margin:4px 0 0">With ${dogName()}</h3><ul class="pl-list">
    <li>${ICON.warn}<span><b>Cows and sheep</b><small>Keep a short lead in fields with livestock. If cattle chase you, let go of the lead. Never get between cows and their calves.</small></span></li>
    <li>${ICON.sun}<span><b>Heat</b><small>If the pavement is too hot for the back of your hand after 7 seconds, it's too hot for paws. Walk early or late on warm days.</small></span></li>
    <li>${ICON.drop}<span><b>Water</b><small>Bring water. Avoid letting your dog drink from or swim in still water in summer: it can carry toxic blue-green algae.</small></span></li>
-   <li>${ICON.warn}<span><b>Rivers and the sea</b><small>If your dog gets into trouble in water, don't go in after them. Call 999 and ask for the fire service or coastguard.</small></span></li></ul>` : ''}`);
+   <li>${ICON.warn}<span><b>Rivers and the sea</b><small>If your dog gets into trouble in water, don't go in after them. Call ${em().n} and ask for the fire service or ${em().water}.</small></span></li></ul>` : ''}`);
 }
 
 /* ---------- navigation between views ---------- */
@@ -892,7 +977,7 @@ function onboard() {
    <li>${ICON.shield}<span><b>Routes are suggestions</b><small>Maps can be out of date. Follow signs and closures, and use your own judgement near water and roads.</small></span></li>
    <li>${ICON.home}<span><b>Head home any time</b><small>During a walk, one tap finds the quickest, best-lit way back.</small></span></li>
    <li>${ICON.sun}<span><b>Light and weather</b><small>Detour checks sunset, ice, rain and wind, and sticks to lit streets after dark.</small></span></li>
-   <li>${ICON.pin}<span><b>Your location stays on this phone</b><small>It's used to plan and guide your walks, and nothing about you is uploaded.</small></span></li></ul>
+   <li>${ICON.pin}<span><b>Your walks stay on this phone</b><small>Detour has no accounts and no servers of its own. To draw maps and check the weather, it sends an approximate location to the map and weather services. <a href="privacy.html">Privacy notice</a></small></span></li></ul>
    <button class="btn go wide" id="obloc">${ICON.cross}Use my location</button><button class="btn wide" id="obplace" style="margin-top:10px">Choose a place instead</button>`, { closable: false });
   const done = () => { settings = S0(); store.set('settings', settings); closeSheet(); };
   $('#obloc').onclick = () => { done(); useGps(); };
@@ -904,8 +989,8 @@ window.detour = { route: () => (cur && graph ? cur.path.map((i) => ({ lat: graph
 {
   const sp = store.get('prefs', null); if (sp) for (const k in prefs) if (k in sp) prefs[k] = !!sp[k];
   $$('#prefs .chip[data-p]').forEach((c) => c.setAttribute('aria-pressed', prefs[c.dataset.p]));
-  const sd = store.get('dist', null); if (sd) { D = sd; kmEl.value = Math.min(10, Math.max(1, Math.round(D / 500) / 2)); }
-  applyRetention(); upd(); renderVias(); drawWalked(); drawHazards();
+  const sd = store.get('dist', null); if (sd) D = sd; distSlider();
+  applyRetention(); upd(); renderVias(); renderPicks(); drawWalked(); drawHazards();
   if (!settings) onboard();
   else if (home) setStart({ kind: 'home', name: 'Home', lat: home.lat, lon: home.lon });
   else useGps();

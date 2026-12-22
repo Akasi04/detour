@@ -232,3 +232,14 @@ h1,h2,h3{font-weight:800}
 .fbrow #fbhelp{color:#ff8a80}
 .btn.danger{background:#e5534b}
 }
+/* quick picks, badges, celebration */
+.picks{margin-bottom:10px}.picks .chip{min-height:40px;padding:0 14px;font-size:.85rem;background:var(--soft);box-shadow:none}
+.badges{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.badge{display:grid;justify-items:center;text-align:center;gap:4px;padding:14px 8px;border-radius:22px;background:var(--panel);box-shadow:var(--sh1)}
+.badge b{font-size:.82rem;line-height:1.2}.badge small{font-size:.7rem;color:var(--muted);line-height:1.25}
+.badge.off{box-shadow:none;background:var(--soft)}.badge.off .bico{background:var(--line);color:var(--muted)}.badge.off b{color:var(--muted)}
+.bico{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:linear-gradient(160deg,var(--brand2),var(--brand));color:#fff;flex:none}.bico .ic{width:24px;height:24px}
+.badge-new{display:flex;gap:12px;align-items:center;padding:12px 14px;margin:10px 0;border-radius:22px;background:var(--tag)}.badge-new small{display:block;color:var(--muted);font-size:.8rem}
+.confetti{position:fixed;inset:0;pointer-events:none;z-index:1200;overflow:hidden}
+.confetti i{position:absolute;top:-20px;width:10px;height:16px;border-radius:3px 9px;animation:fall linear forwards}
+@keyframes fall{to{transform:translate(var(--x),105vh) rotate(var(--r));opacity:.9}}
