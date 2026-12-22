@@ -23,7 +23,8 @@ const OVERPASS = [
 // Asks one map data server, and if it hasn't answered within a few seconds asks the next as well,
 // taking whichever answers first. Busy servers are the main cause of slow loading.
 export function fetchArea(lat, lon, radius, signal) {
-  const R = Math.round(radius), at = `${lat.toFixed(6)},${lon.toFixed(6)}`;
+  // Rounded to about 100 m: the map data server never gets your exact spot.
+  const R = Math.round(radius) + 120, at = `${lat.toFixed(3)},${lon.toFixed(3)}`;
   // Streets and paths, their nodes, the stiles and cattle grids on them, and things dog walkers look for.
   const q = `[out:json][timeout:50];way["highway"~"^(${HW})$"](around:${R},${at})->.w;.w out body qt;node(w.w)->.n;.n out skel qt;node.n["barrier"~"^(stile|cattle_grid)$"];out body qt;` +
     `(node["amenity"="drinking_water"](around:${R},${at});node["amenity"="water_point"](around:${R},${at});node["amenity"="waste_basket"]["waste"~"dog"](around:${R},${at});node["amenity"="dog_toilet"](around:${R},${at});node["vending"="excrement_bags"](around:${R},${at});node["leisure"="dog_park"](around:${R},${at});way["leisure"="dog_park"](around:${R},${at}););out tags center qt;`;

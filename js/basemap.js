@@ -67,14 +67,26 @@ function recolour(l, c) {
   return {};
 }
 
+// The style is cached on the phone for a week, so repeat visits skip that download.
 let baseStyle = null;
 async function loadStyle() {
-  if (!baseStyle) {
-    const r = await fetch(STYLE_URL);
-    if (!r.ok) throw new Error('Map style server said ' + r.status);
-    baseStyle = await r.json();
-  }
+  if (baseStyle) return baseStyle;
+  try { const c = JSON.parse(localStorage.getItem('detour.mapstyle') || 'null'); if (c && Date.now() - c.t < 7 * 864e5) return (baseStyle = c.s); } catch {}
+  const r = await fetch(STYLE_URL);
+  if (!r.ok) throw new Error('Map style server said ' + r.status);
+  baseStyle = await r.json();
+  try { localStorage.setItem('detour.mapstyle', JSON.stringify({ t: Date.now(), s: baseStyle })); } catch {}
   return baseStyle;
+}
+// The map-drawing library is big (about 200 KB zipped), so it loads after the app is already usable.
+const script = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Could not load ' + src)); document.head.appendChild(s); });
+let libP = null;
+function loadLib() {
+  if (!libP) {
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'vendor/maplibre/maplibre-gl.css'; document.head.appendChild(css);
+    libP = script('vendor/maplibre/maplibre-gl.js').then(() => script('vendor/maplibre/leaflet-maplibre-gl.js'));
+  }
+  return libP;
 }
 function themed(dark) {
   const c = dark ? PAL.dark : PAL.light, s = JSON.parse(JSON.stringify(baseStyle));
@@ -93,7 +105,8 @@ function themed(dark) {
   delete s.sources.ne2_shaded;
   return s;
 }
-const hasWebGL = () => { try { const cv = document.createElement('canvas'); return !!(window.WebGLRenderingContext && (cv.getContext('webgl2') || cv.getContext('webgl'))); } catch { return false; } };
+// MapLibre 4 needs WebGL 2 (iPhone iOS 15+, any recent Android); older phones get the plain map.
+const hasWebGL = () => { try { return !!(window.WebGL2RenderingContext && document.createElement('canvas').getContext('webgl2')); } catch { return false; } };
 
 function rasterFallback(m) {
   m.getContainer().classList.add('osmbase');
@@ -102,10 +115,11 @@ function rasterFallback(m) {
 
 // Adds the background map to a Leaflet map. Never throws: the worst case is the plain OSM map.
 export async function addBasemap(m) {
-  if (!window.maplibregl || !L.maplibreGL || !hasWebGL()) return rasterFallback(m);
+  if (!hasWebGL()) return rasterFallback(m);
   let gl;
   try {
-    await loadStyle();
+    await Promise.all([loadLib(), loadStyle()]);
+    if (!window.maplibregl || !L.maplibreGL) throw new Error('no map library');
     gl = L.maplibreGL({ style: themed(darkQ.matches), attributionControl: false, interactive: false }).addTo(m);
   } catch {
     return rasterFallback(m);

@@ -13,11 +13,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Detour">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="preload" href="vendor/fonts/nunito-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
+<link rel="preconnect" href="https://api.open-meteo.com" crossorigin>
+<link rel="preconnect" href="https://overpass-api.de" crossorigin>
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
 <link rel="stylesheet" href="app.css">
 <script>
 // Dynamic Type: start from the size iPhone uses for body text (17px at the default setting), kept between 14px and 26px.
@@ -120,8 +120,6 @@
 </main>
 <noscript>Detour needs JavaScript turned on.</noscript>
 <script src="vendor/leaflet/leaflet.js"></script>
-<script src="vendor/maplibre/maplibre-gl.js"></script>
-<script src="vendor/maplibre/leaflet-maplibre-gl.js"></script>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

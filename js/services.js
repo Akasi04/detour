@@ -10,7 +10,7 @@ export const store = {
 let wxCache = null;
 export async function weather(lat, lon) {
   if (wxCache && Date.now() - wxCache.t < 20 * 60e3 && Math.abs(wxCache.lat - lat) < 0.05 && Math.abs(wxCache.lon - lon) < 0.05) return wxCache.v;
-  const u = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&hourly=temperature_2m,precipitation,wind_gusts_10m,weather_code&daily=sunrise,sunset&timezone=auto&timeformat=unixtime&forecast_days=2&wind_speed_unit=mph`;
+  const u = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(2)}&longitude=${lon.toFixed(2)}&hourly=temperature_2m,precipitation,wind_gusts_10m,weather_code&daily=sunrise,sunset&timezone=auto&timeformat=unixtime&forecast_days=2&wind_speed_unit=mph`;
   const r = await fetch(u);
   if (!r.ok) throw new Error('Weather server said ' + r.status);
   const j = await r.json(), h = j.hourly;
