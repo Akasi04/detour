@@ -483,7 +483,7 @@ function addHazard(p) {
   if (!graph) return;
   let best = null, bd = 60;
   const pr = O.proj(p), [px, py] = [0, 0];
-  for (const e of graph.edges.values()) {
+  for (const e of graph.edgeList) {
     const [ax, ay] = pr.xy(graph.nodes[e.a]), [bx, by] = pr.xy(graph.nodes[e.b]);
     if (Math.min(ax, bx) > 80 || Math.max(ax, bx) < -80 || Math.min(ay, by) > 80 || Math.max(ay, by) < -80) continue;
     const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(ax + dx * t - px, ay + dy * t - py);

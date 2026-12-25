@@ -11,9 +11,16 @@ let wxCache = null;
 export async function weather(lat, lon) {
   if (wxCache && Date.now() - wxCache.t < 20 * 60e3 && Math.abs(wxCache.lat - lat) < 0.05 && Math.abs(wxCache.lon - lon) < 0.05) return wxCache.v;
   const u = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(2)}&longitude=${lon.toFixed(2)}&hourly=temperature_2m,precipitation,wind_gusts_10m,weather_code&daily=sunrise,sunset&timezone=auto&timeformat=unixtime&forecast_days=2&wind_speed_unit=mph`;
-  const r = await fetch(u);
-  if (!r.ok) throw new Error('Weather server said ' + r.status);
-  const j = await r.json(), h = j.hourly;
+  // A forecast fetched in the last 20 minutes for (roughly) the same place is reused, even after reopening the app.
+  let j = null;
+  try { const c = store.get('wx', null); if (c && Date.now() - c.t < 20 * 60e3 && Math.abs(c.lat - lat) < 0.05 && Math.abs(c.lon - lon) < 0.05) j = c.j; } catch {}
+  if (!j) {
+    const r = await fetch(u);
+    if (!r.ok) throw new Error('Weather server said ' + r.status);
+    j = await r.json();
+    store.set('wx', { t: Date.now(), lat, lon, j });
+  }
+  const h = j.hourly;
   const v = {
     hours: h.time.map((t, i) => ({ t: t * 1000, temp: Math.round(h.temperature_2m[i]), rain: h.precipitation[i], gust: Math.round(h.wind_gusts_10m[i]), code: h.weather_code[i] })),
     days: j.daily.time.map((t, i) => ({ rise: new Date(j.daily.sunrise[i] * 1000), set: new Date(j.daily.sunset[i] * 1000) })),

@@ -88,7 +88,10 @@ export function buildGraph(data) {
     const c = e.type === 'node' ? e : e.center;
     if (type && c && c.lat != null) pois.push({ type, lat: c.lat, lon: c.lon, name: t.name || '', dog: t.dog || '' });
   }
-  const g = { nodes: [], idx: new Map(), adj: [], edges: new Map(), byOsm: new Map(), pois };
+  // Edges live in each node's adjacency list (a node has only a few), so there is no big string-keyed map to build.
+  const g = { nodes: [], idx: new Map(), adj: [], edgeList: [], pois };
+  let byOsm = null; // built only when first needed (finishing a walk)
+  Object.defineProperty(g, 'byOsm', { get() { if (!byOsm) { byOsm = new Map(); for (const e of g.edgeList) byOsm.set(e.ok, e); } return byOsm; } });
   const ni = (id) => {
     let i = g.idx.get(id);
     if (i === undefined) { i = g.nodes.length; const p = pos.get(id); g.nodes.push({ id, lat: p.lat, lon: p.lon }); g.adj.push([]); g.idx.set(id, i); }
@@ -101,14 +104,18 @@ export function buildGraph(data) {
     const kind = kindOf(t);
     const lit = /^(yes|24\/7|automatic|sunset-sunrise|limited)$/.test(t.lit || '') ? 1 : t.lit === 'no' ? 0 : -1;
     const noPave = (kind === 'main' || kind === 'major' || t.highway === 'unclassified') && /^(no|none)$/.test(t.sidewalk || '') && !FOOT_OK.test(t.foot || '');
+    const name = t.name || t.ref || '', hw = t.highway, steps = hw === 'steps', surface = t.surface || '', dog = t.dog || '', track = hw === 'track' || hw === 'bridleway';
     for (let k = 1; k < w.nodes.length; k++) {
-      const a = w.nodes[k - 1], b = w.nodes[k];
-      if (!pos.has(a) || !pos.has(b) || a === b) continue;
-      const ia = ni(a), ib = ni(b), key = ia < ib ? ia + '-' + ib : ib + '-' + ia;
-      if (g.edges.has(key)) continue;
-      const e = { a: ia, b: ib, k: key, ok: a < b ? a + '-' + b : b + '-' + a, len: hav(pos.get(a), pos.get(b)), kind, lit, name: t.name || t.ref || '', hw: t.highway, steps: t.highway === 'steps', noPave, surface: t.surface || '', dog: t.dog || '', bar: bars.get(b) || bars.get(a) || '', track: /^(track|bridleway)$/.test(t.highway) };
-      g.edges.set(key, e); g.byOsm.set(e.ok, e);
-      g.adj[ia].push([ib, e]); g.adj[ib].push([ia, e]);
+      const a = w.nodes[k - 1], b = w.nodes[k], pa = pos.get(a), pb = pos.get(b);
+      if (!pa || !pb || a === b) continue;
+      const ia = ni(a), ib = ni(b), adjA = g.adj[ia];
+      let dup = false; for (let q = 0; q < adjA.length; q++) if (adjA[q][0] === ib) { dup = true; break; }
+      if (dup) continue;
+      // flat-earth distance: plenty accurate over a few metres and much cheaper than haversine
+      const dx = (pb.lon - pa.lon) * Math.cos(((pa.lat + pb.lat) / 2) * RAD) * 111320, dy = (pb.lat - pa.lat) * 110574;
+      const e = { i: g.edgeList.length, a: ia, b: ib, ok: a < b ? a + '-' + b : b + '-' + a, len: Math.sqrt(dx * dx + dy * dy), kind, lit, name, hw, steps, noPave, surface, dog, bar: bars.get(b) || bars.get(a) || '', track };
+      g.edgeList.push(e);
+      adjA.push([ib, e]); g.adj[ib].push([ia, e]);
     }
   }
   return g;
@@ -116,7 +123,7 @@ export function buildGraph(data) {
 // Is this edge lit? OSM often leaves town streets untagged; UK streets are almost always lit, footpaths often aren't.
 export const isLit = (e) => e.lit === 1 || (e.lit === -1 && e.kind !== 'green');
 export const key = (a, b) => (a < b ? a + '-' + b : b + '-' + a);
-export const E = (g, a, b) => g.edges.get(key(a, b));
+export const E = (g, a, b) => { const l = g.adj[a]; for (let q = 0; q < l.length; q++) if (l[q][0] === b) return l[q][1]; return undefined; };
 
 export function component(g, s) {
   const seen = new Uint8Array(g.nodes.length), q = [s]; seen[s] = 1;
@@ -180,7 +187,7 @@ export function weigher(p, ctx) {
       if (e.kind === 'major') x *= 2; else if (e.kind === 'main') x *= 1.3;
     }
     if (p.hot) x *= g && !/^(asphalt|paved|concrete|paving_stones)$/.test(e.surface) ? 0.7 : 1.3; // grass and earth stay cooler than tarmac
-    if (ctx.used.has(e.k)) x *= 5;
+    if (ctx.used.has(e.i)) x *= 5;
     return e.len * x;
   };
 }
@@ -193,7 +200,7 @@ function chain(g, stops, prefs, ctx) {
   for (let i = 1; i < stops.length; i++) {
     const p = shortest(g, path[path.length - 1], stops[i], w);
     if (!p) continue;
-    for (let q = 1; q < p.length; q++) { used.add(key(p[q - 1], p[q])); path.push(p[q]); }
+    for (let q = 1; q < p.length; q++) { used.add(E(g, p[q - 1], p[q]).i); path.push(p[q]); }
   }
   return path;
 }
