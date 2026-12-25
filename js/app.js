@@ -994,5 +994,10 @@ window.detour = { route: () => (cur && graph ? cur.path.map((i) => ({ lat: graph
   if (!settings) onboard();
   else if (home) setStart({ kind: 'home', name: 'Home', lat: home.lat, lon: home.lon });
   else useGps();
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    const hadSW = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+    // A new version took over: reload once, but only at start-up and never mid-walk or with a sheet open.
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadSW && !nav && $('#sheet').hidden && performance.now() < 20000 && !sessionStorage.getItem('detour.reloaded')) { sessionStorage.setItem('detour.reloaded', '1'); location.reload(); } });
+  }
 }
