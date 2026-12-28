@@ -32,7 +32,8 @@ const tmp = (c) => (imperial() ? Math.round((c * 9) / 5 + 32) + '°F' : c + '°C
 const gustTxt = (mph) => (region() === 'GB' || region() === 'US' || imperial() ? mph + ' mph' : Math.round(mph * 1.609) + ' km/h');
 const km = (m) => (imperial() ? (m / 1609.344).toFixed(1).replace(/\.0$/, '') + ' mi' : (m / 1000).toFixed(1).replace(/\.0$/, '') + ' km');
 const mins = (m) => Math.max(1, Math.round((m / 1000) * 12.5)); // 4.8 km/h
-const hm = (d) => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+const LOC = () => (region() === 'US' ? 'en-US' : region() === 'CA' ? 'en-CA' : 'en-GB');
+const hm = (d) => d.toLocaleTimeString(LOC(), { hour: 'numeric', minute: '2-digit' });
 const dstr = (d) => (imperial() ? (d >= 161 ? km(d) : Math.max(30, Math.round((d * 3.281) / 10) * 10) + ' ft') : d >= 1000 ? km(d) : Math.max(10, Math.round(d / 10) * 10) + ' m');
 const P = (v) => Math.round(v * 100) + '%';
 const tick = () => new Promise((r) => { let d = false; const go = () => { if (!d) { d = true; r(); } }; requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 80); }); // let the screen update before heavy work
@@ -100,7 +101,7 @@ addBasemap(map);
 const lay = { walked: L.layerGroup().addTo(map), haz: L.layerGroup().addTo(map), route: L.layerGroup().addTo(map), marks: L.layerGroup().addTo(map), me: L.layerGroup().addTo(map) };
 const ll = (p) => [p.lat, p.lon];
 const nodeLL = (i) => ll(graph.nodes[i]);
-const label = (latlng, text) => L.tooltip({ permanent: true, direction: 'top', className: 'lbl', offset: [0, -8] }).setLatLng(latlng).setContent(esc(text));
+const label = (latlng, text) => L.tooltip({ permanent: true, direction: 'top', className: 'lbl', offset: [0, -8] }).setLatLng(latlng).setContent(esc([...String(text)].length > 26 ? [...String(text)].slice(0, 25).join('') + '…' : text));
 const hzIcon = L.divIcon({ className: 'hzi', iconSize: [26, 26], html: '<svg viewBox="0 0 24 24"><path d="M12 2.5l10.5 18.5H1.5z" fill="#f2a33a" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 9v5M12 17.2v.01" stroke="#3a2100" stroke-width="2.2" stroke-linecap="round"/></svg>' });
 
 function drawWalked() {
@@ -202,7 +203,10 @@ function fail(title, text, buttons = []) {
 }
 let tt;
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 3000); }
+let sheetHist = false, sheetClosable = true, ownBack = false;
 function openSheet(html, { closable = true } = {}) {
+  if (!sheetHist) { history.pushState({ detour: 'sheet' }, ''); sheetHist = true; }
+  sheetClosable = closable;
   $('#sc').innerHTML = html; $('#sheet').hidden = false; $('#scrim').hidden = false; $('#sx').hidden = !closable;
   const h = $('#sc h2'); $('#sheet').setAttribute('aria-label', h ? h.textContent : 'Details');
   $('#sheet').scrollTop = 0; $('#sheet').focus();
@@ -214,7 +218,22 @@ function announce(text, urgent) {
   el.textContent = '';
   setTimeout(() => { el.textContent = text; }, 60);
 }
-function closeSheet() { $('#sheet').hidden = true; $('#scrim').hidden = true; }
+function closeSheet(fromBack) {
+  $('#sheet').hidden = true; $('#scrim').hidden = true;
+  if (sheetHist && fromBack !== true) { sheetHist = false; ownBack = true; history.back(); } else sheetHist = false;
+}
+// Android back button and back swipes: close what's open instead of leaving the app, and never end a walk by accident.
+window.addEventListener('popstate', () => {
+  if (ownBack) { ownBack = false; return; } // our own tidy-up after closing a popup
+  if (sheetHist) {
+    if (sheetClosable && !$('#sheet').hidden) { closeSheet(true); return; }
+    if (!$('#sheet').hidden) { history.pushState({ detour: 'sheet' }, ''); return; }
+    sheetHist = false;
+  }
+  if (nav) { history.pushState({ detour: 'walk' }, ''); $('#stop').click(); return; }
+  if (typeof isFull === 'function' && isFull()) { setFull(false); return; }
+  if ($('#v-walk').hidden) show('walk');
+});
 $('#sx').onclick = closeSheet;
 $('#scrim').onclick = () => { if (!$('#sx').hidden) closeSheet(); };
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#sheet').hidden && !$('#sx').hidden) closeSheet(); });
@@ -445,7 +464,7 @@ function openStart() {
 }
 $('#from').onclick = openStart;
 function renderVias() {
-  $('#vias').innerHTML = vias.map((v, i) => `<span class="via-c">${ICON.pin}Via ${esc(v.name)}<button data-vx="${i}" aria-label="Remove stop: ${esc(v.name)}">×</button></span>`).join('') + (vias.length < 2 ? `<button class="chip" id="addvia">${ICON.plus}Add a stop</button>` : '');
+  $('#vias').innerHTML = vias.map((v, i) => `<span class="via-c">${ICON.pin}<span class="vtx">Via ${esc(v.name)}</span><button data-vx="${i}" aria-label="Remove stop: ${esc(v.name)}">×</button></span>`).join('') + (vias.length < 2 ? `<button class="chip" id="addvia">${ICON.plus}Add a stop</button>` : '');
   $$('#vias [data-vx]').forEach((b) => (b.onclick = () => { vias.splice(+b.dataset.vx, 1); renderVias(); plan(false); }));
   const a = $('#addvia'); if (a) a.onclick = openVia;
 }
@@ -509,6 +528,7 @@ function openSave() {
   openSheet(`<h2>Save this walk</h2><label class="fld">Name it<input id="svn" maxlength="48" placeholder="Sunday loop by the river" autocomplete="off"></label><button class="btn go wide" id="svb">Save walk</button>`);
   $('#svb').onclick = () => {
     const i = $('#svn'), name = i.value.trim(); if (!name) { i.classList.add('err'); i.focus(); return; }
+    if ($('#svb').disabled) return; $('#svb').disabled = true;
     saved.unshift({ id: 'w' + Date.now(), name, t: Date.now(), len: cur.len, ids: cur.path.map((n) => graph.nodes[n].id), pts: cur.path.map((n) => [+graph.nodes[n].lat.toFixed(6), +graph.nodes[n].lon.toFixed(6)]), from: cur.from.kind });
     store.set('saved', saved) ? toast('Saved to Your walks') : toast('This phone is out of space');
     cur.title = name; closeSheet(); drawCard();
@@ -535,7 +555,8 @@ function setNavPath(path, opts = {}) {
     steps: O.directions(graph, path, { darkAt: (d) => darkAt(new Date(Date.now() + mins(d) * 6e4)), hazards: hazMap(), back: cur.from.kind === 'home' ? 'Arrive back home' : 'Arrive back at the start', dog: !!cur.pois }), ...opts });
 }
 function beginWalk(preview) {
-  if (!cur || !graph) return;
+  if (!cur || !graph || nav) return;
+  history.pushState({ detour: 'walk' }, '');
   if (!preview) askCompass();
   nav = { preview, t0: Date.now(), done: 0, doneKeys: new Set(), headingHome: false, simD: 0, routePts: cur.path.map((i) => ({ lat: graph.nodes[i].lat, lon: graph.nodes[i].lon })) };
   setNavPath(cur.path);
@@ -645,6 +666,7 @@ function rejoin() {
   $('#offroute').hidden = true; drawRoute(false); toast('Routing you back'); speak('Routing you back to your walk.');
 }
 function endWalkUi() {
+  store.del('activeWalk');
   if (nav) { clearInterval(nav.timer); if (nav.watch != null) navigator.geolocation.clearWatch(nav.watch); }
   try { wakeLock && wakeLock.release(); } catch {} wakeLock = null;
   document.body.classList.remove('walking');
@@ -690,7 +712,7 @@ function finishWalk(arrived) {
 async function shareWalk({ pts, title, lines }) {
   const b = $('#sharew'); if (b) { b.disabled = true; b.lastChild.textContent = 'Making your picture…'; }
   try {
-    const blob = await X.shareCard({ pts: trimEnds(pts || []), title, lines, date: new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }) });
+    const blob = await X.shareCard({ pts: trimEnds(pts || []), title, lines, date: new Date().toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }) });
     const file = new File([blob], 'detour-walk.png', { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: 'My walk' });
     else { const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = 'detour-walk.png'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); toast('Picture saved'); }
@@ -844,13 +866,36 @@ function renderSaved() {
     $('#mgpx').onclick = () => openGpx(w.name, w.pts.map(([lat, lon]) => ({ lat, lon })), w.from !== 'place');
     $('#mdel').onclick = () => { saved = saved.filter((x) => x !== w); store.set('saved', saved); closeSheet(); renderSaved(); toast('Walk deleted'); };
   }));
-  $('#hist').innerHTML = hist.slice(0, 20).map((h) => `<div><b>${new Date(h.t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</b><span>${km(h.len)}, ${h.mins} min${h.name ? ', ' + esc(h.name) : ''}</span><span>${Math.round(h.fresh * 100)}% new</span></div>`).join('') || '<p class="note">Your finished walks show up here.</p>';
+  $('#hist').innerHTML = hist.slice(0, 20).map((h) => `<div><b>${new Date(h.t).toLocaleDateString(LOC(), { weekday: 'short', day: 'numeric', month: 'short' })}</b><span>${km(h.len)}, ${h.mins} min${h.name ? ', ' + esc(h.name) : ''}</span><span>${Math.round(h.fresh * 100)}% new</span></div>`).join('') || '<p class="note">Your finished walks show up here.</p>';
+}
+// Save the walk in progress now and then, so if the phone closes the app it can carry on later.
+function keepWalk() {
+  if (!nav || nav.preview) return;
+  store.set('activeWalk', { ts: Date.now(), t0: nav.t0, done: nav.done, progress: nav.progress, headingHome: nav.headingHome,
+    title: cur.title || '', from: cur.from.kind, ids: nav.path.map((i) => graph.nodes[i].id), pts: nav.path.map((i) => [+graph.nodes[i].lat.toFixed(6), +graph.nodes[i].lon.toFixed(6)]) });
+}
+setInterval(keepWalk, 15000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') keepWalk(); });
+function offerResume() {
+  const a = store.get('activeWalk', null);
+  if (!a || Date.now() - a.ts > 4 * 36e5 || !a.pts || a.pts.length < 2) { store.del('activeWalk'); return false; }
+  openSheet(`<h2>Carry on your walk?</h2><p class="lead">Detour closed during a walk ${Math.max(1, Math.round((Date.now() - a.ts) / 6e4))} min ago. You'd done ${km(a.done + a.progress)}.</p><div class="row2"><button class="btn" id="rsno">End it</button><button class="btn go" id="rsgo">Carry on</button></div>`);
+  $('#rsno').onclick = () => { store.del('activeWalk'); closeSheet(); useGps(); };
+  $('#rsgo').onclick = async () => {
+    closeSheet();
+    const ok = await openSaved({ name: a.title || 'Your walk', pts: a.pts, ids: a.ids, len: 0, from: a.from });
+    if (!ok) return;
+    if (!a.title) cur.title = '';
+    beginWalk(false);
+    if (nav) { nav.t0 = a.t0; nav.done = a.done; nav.progress = a.progress; nav.headingHome = !!a.headingHome; updateGoHome(); }
+  };
+  return true;
 }
 async function openSaved(w) {
   show('walk');
   const s = { lat: w.pts[0][0], lon: w.pts[0][1] };
   let maxD = 0; for (const [lat, lon] of w.pts) maxD = Math.max(maxD, O.hav(s, { lat, lon }));
-  try { await ensureGraph(s, Math.max(D, (maxD + 200) / 0.38)); } catch { fail("Couldn't load the map for this walk", 'Check your signal and try again.', [['Try again', () => openSaved(w)]]); return; }
+  try { await ensureGraph(s, Math.max(D, (maxD + 200) / 0.38)); } catch (e) { fail("Couldn't load the map for this walk", ((e && e.message) || '') + ' Check your signal and try again.', [['Try again', () => openSaved(w)]]); return false; }
   const idx = w.ids.map((id) => graph.idx.get(id));
   const path = [];
   for (let i = 0; i < idx.length; i++) {
@@ -866,6 +911,7 @@ async function openSaved(w) {
   cur = { path, len: O.plen(graph, path), from: { ...start }, vias: [], mystery: false, title: w.name, wx: wxWin(w.len), dark: darkFor(w.len), prof: null };
   render(true);
   const c = cur; profile(path).then((p) => { c.prof = p; if (cur === c) { drawCard(); drawSum(); } }).catch(() => { c.prof = false; });
+  return true;
 }
 
 /* ---------- you ---------- */
@@ -968,7 +1014,7 @@ function show(v) {
   if (v === 'saved') renderSaved();
   if (v === 'me') renderMe();
 }
-$$('.tabs button').forEach((b) => (b.onclick = () => show(b.dataset.v)));
+$$('.tabs button').forEach((b) => (b.onclick = () => { if (b.dataset.v !== 'walk' && !$('#v-walk').hidden) history.pushState({ detour: 'tab' }, ''); show(b.dataset.v); }));
 new ResizeObserver(() => { map.invalidateSize(); if (cur && !nav) drawProf(); }).observe($('#map'));
 
 /* ---------- first run ---------- */
@@ -984,14 +1030,25 @@ function onboard() {
   $('#obplace').onclick = () => { done(); openStart(); };
 }
 
+/* ---------- offline and back online ---------- */
+function netState() {
+  $('#netbar').hidden = navigator.onLine !== false;
+  if (navigator.onLine === false) return;
+  // Back online: retry whatever was waiting on the network.
+  if (!nav && !$('#status').hidden && start.lat != null) plan(false);
+  if (!wx && start.lat != null) ensureWeather(start).then(() => { if (cur && !nav) render(false); });
+}
+window.addEventListener('online', netState); window.addEventListener('offline', netState);
+
 /* ---------- boot ---------- */
 window.detour = { route: () => (cur && graph ? cur.path.map((i) => ({ lat: graph.nodes[i].lat, lon: graph.nodes[i].lon })) : []) };
 {
   const sp = store.get('prefs', null); if (sp) for (const k in prefs) if (k in sp) prefs[k] = !!sp[k];
   $$('#prefs .chip[data-p]').forEach((c) => c.setAttribute('aria-pressed', prefs[c.dataset.p]));
   const sd = store.get('dist', null); if (sd) D = sd; distSlider();
-  applyRetention(); upd(); renderVias(); renderPicks(); drawWalked(); drawHazards();
+  applyRetention(); upd(); renderVias(); renderPicks(); drawWalked(); drawHazards(); netState();
   if (!settings) onboard();
+  else if (offerResume()) { /* waiting for an answer */ }
   else if (home) setStart({ kind: 'home', name: 'Home', lat: home.lat, lon: home.lon });
   else useGps();
   if ('serviceWorker' in navigator && location.protocol === 'https:') {

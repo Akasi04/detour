@@ -243,3 +243,23 @@ h1,h2,h3{font-weight:800}
 .confetti{position:fixed;inset:0;pointer-events:none;z-index:1200;overflow:hidden}
 .confetti i{position:absolute;top:-20px;width:10px;height:16px;border-radius:3px 9px;animation:fall linear forwards}
 @keyframes fall{to{transform:translate(var(--x),105vh) rotate(var(--r));opacity:.9}}
+
+/* robustness: offline banner, long names, landscape, very narrow screens */
+.netbar{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:1150;width:max-content;max-width:calc(100% - 24px);padding:10px 16px;border-radius:999px;background:#3a2a14;color:#ffe2b8;font-weight:700;font-size:.82rem;text-align:center;box-shadow:var(--sh2)}
+.from>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.via-c{max-width:100%}.via-c .vtx{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rcard h1,.wcard h2{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.item strong,.hist span,.opt b,.diary figcaption{overflow-wrap:anywhere}
+@media (max-width:330px){.trio .btn{font-size:.8rem;padding:0 6px}.acts .btn{padding:0 10px}.tabs button{font-size:.7rem}.badges{grid-template-columns:repeat(2,minmax(0,1fr))}.dist b{font-size:2.3rem}}
+/* Landscape phones: map on the left, controls on the right */
+@media (orientation:landscape) and (max-height:540px){
+  .app{max-width:none}
+  #v-walk:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) min(400px,45vw);height:100vh;height:100dvh}
+  #v-walk .mapwrap,body.mapfull #v-walk .mapwrap{height:100vh;height:100dvh}
+  #v-walk .sheet2{margin:0;border-radius:0;height:100vh;height:100dvh;overflow:auto;padding-bottom:110px;box-shadow:none}
+  body.mapfull #v-walk:not([hidden]){grid-template-columns:1fr}
+  .tabs{left:auto;right:12px;width:min(376px,calc(45vw - 24px));margin:0}
+  .rcard{right:auto;width:min(420px,calc(100% - 24px))}
+  .wcard,.offroute{right:auto;width:min(440px,calc(100% - 24px))}
+  .sheet{max-height:92vh}
+}

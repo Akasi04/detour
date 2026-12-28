@@ -34,7 +34,7 @@ export function fetchArea(lat, lon, radius, signal) {
     const finish = (fn, v) => { if (done) return; done = true; clearTimeout(timer); ctrls.forEach((c) => c.abort()); fn(v); };
     const launch = () => {
       if (done || next >= OVERPASS.length) return;
-      const url = OVERPASS[next++], ac = new AbortController();
+      const url = OVERPASS[next++], ac = new AbortController(), cap = setTimeout(() => ac.abort(), 40000);
       ctrls.push(ac); live++;
       clearTimeout(timer); timer = setTimeout(launch, 6000);
       fetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ac.signal })
@@ -42,10 +42,12 @@ export function fetchArea(lat, lon, radius, signal) {
           if (!r.ok) throw new Error('Map data server said ' + r.status);
           const j = await r.json();
           if (j.remark && /error|timed out|out of memory/i.test(j.remark)) throw new Error('Map data server was too busy');
-          finish(resolve, j);
+          clearTimeout(cap); finish(resolve, j);
         })
         .catch((e) => {
-          live--;
+          clearTimeout(cap); live--;
+          if (e.name === 'AbortError' && !done) e = new Error(navigator.onLine === false ? "You're offline." : 'The map data server is too slow right now.');
+          else if (e instanceof TypeError) e = new Error(navigator.onLine === false ? "You're offline." : "Couldn't reach the map data server.");
           if (done) return;
           lastErr = e;
           if (next < OVERPASS.length) launch();

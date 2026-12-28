@@ -1,4 +1,16 @@
 // Weather, heights, place search, storage on the phone, sun times and GPX.
+// fetch with a time limit, so a stalled connection (one bar, a train tunnel) never spins forever.
+export async function tfetch(url, opts = {}, ms = 12000) {
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
+  if (opts.signal) opts.signal.addEventListener('abort', () => ac.abort());
+  try { return await fetch(url, { ...opts, signal: ac.signal }); }
+  catch (e) {
+    if (e.name === 'AbortError' && !(opts.signal && opts.signal.aborted)) throw new Error(navigator.onLine === false ? "You're offline." : 'The connection is too slow right now.');
+    if (e instanceof TypeError) throw new Error(navigator.onLine === false ? "You're offline." : "Couldn't connect.");
+    throw e;
+  }
+  finally { clearTimeout(t); }
+}
 export const store = {
   get(k, d) { try { const v = localStorage.getItem('detour.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem('detour.' + k, JSON.stringify(v)); return true; } catch { return false; } },
@@ -15,7 +27,7 @@ export async function weather(lat, lon) {
   let j = null;
   try { const c = store.get('wx', null); if (c && Date.now() - c.t < 20 * 60e3 && Math.abs(c.lat - lat) < 0.05 && Math.abs(c.lon - lon) < 0.05) j = c.j; } catch {}
   if (!j) {
-    const r = await fetch(u);
+    const r = await tfetch(u, {}, 12000);
     if (!r.ok) throw new Error('Weather server said ' + r.status);
     j = await r.json();
     store.set('wx', { t: Date.now(), lat, lon, j });
@@ -67,7 +79,7 @@ export function sunCalc(lat, lng, day = new Date()) {
 // Heights along a route, up to 100 points in one call.
 export async function heights(pts) {
   const u = `https://api.open-meteo.com/v1/elevation?latitude=${pts.map((p) => p.lat.toFixed(5)).join(',')}&longitude=${pts.map((p) => p.lon.toFixed(5)).join(',')}`;
-  const r = await fetch(u);
+  const r = await tfetch(u, {}, 15000);
   if (!r.ok) throw new Error('Height server said ' + r.status);
   return (await r.json()).elevation;
 }
@@ -75,7 +87,7 @@ export async function heights(pts) {
 // Place search through OpenStreetMap's Nominatim, near a point. One search at a time, on submit only.
 export async function searchPlaces(q, near) {
   const vb = near ? `&viewbox=${near.lon - 0.08},${near.lat + 0.05},${near.lon + 0.08},${near.lat - 0.05}` : '';
-  const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&q=${encodeURIComponent(q)}${vb}`, { headers: { 'Accept-Language': 'en-GB' } });
+  const r = await tfetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&q=${encodeURIComponent(q)}${vb}`, { headers: { 'Accept-Language': 'en-GB' } }, 12000);
   if (!r.ok) throw new Error('Search server said ' + r.status);
   return (await r.json()).map((p) => ({ name: p.name || p.display_name.split(',')[0], sub: p.display_name.split(',').slice(1, 3).join(',').trim(), lat: +p.lat, lon: +p.lon, kind: p.addresstype || p.type }));
 }

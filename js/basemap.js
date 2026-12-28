@@ -72,7 +72,8 @@ let baseStyle = null;
 async function loadStyle() {
   if (baseStyle) return baseStyle;
   try { const c = JSON.parse(localStorage.getItem('detour.mapstyle') || 'null'); if (c && Date.now() - c.t < 7 * 864e5) return (baseStyle = c.s); } catch {}
-  const r = await fetch(STYLE_URL);
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), 15000);
+  const r = await fetch(STYLE_URL, { signal: ac.signal }).finally(() => clearTimeout(t));
   if (!r.ok) throw new Error('Map style server said ' + r.status);
   baseStyle = await r.json();
   try { localStorage.setItem('detour.mapstyle', JSON.stringify({ t: Date.now(), s: baseStyle })); } catch {}
