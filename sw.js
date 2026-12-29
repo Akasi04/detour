@@ -5,7 +5,7 @@
 // therefore always come from the same version.
 // RELEASE RULE: change V on every deploy, or phones keep the old version.
 // Map tiles, map data and weather are not handled here; they always come from the network.
-const V = 'detour-v15';
+const V = 'detour-v16';
 const SHELL = ['./', 'index.html', 'app.css', 'js/app.js', 'js/osm.js', 'js/services.js', 'js/basemap.js', 'js/extras.js', 'privacy.html', 'terms.html', 'legal.css', 'vendor/maplibre/maplibre-gl.js', 'vendor/maplibre/maplibre-gl.css', 'vendor/maplibre/leaflet-maplibre-gl.js', 'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css', 'vendor/fonts/nunito-latin-wght-normal.woff2', 'vendor/fonts/nunito-latin-ext-wght-normal.woff2', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable.png'];
 self.addEventListener('install', (e) => {
   // cache: 'reload' so the new version is fetched fresh, never from the browser's HTTP cache

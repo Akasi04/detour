@@ -136,12 +136,46 @@ function drawRoute(fit) {
   for (const v of cur.vias || []) { L.circleMarker([v.lat, v.lon], { radius: 7, className: 'via', interactive: false }).addTo(lay.marks); label([v.lat, v.lon], v.name).addTo(lay.marks); }
   if (fit) {
     const top = ($('#rcard').hidden ? $('#wcard').offsetHeight : $('#rcard').offsetHeight) + 90;
-    map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [24, top], paddingBottomRight: [70, isFull() ? $('#fullbar').offsetHeight + 130 : 30], maxZoom: 17 });
+    const o = { paddingTopLeft: [24, top], paddingBottomRight: [70, isFull() ? $('#fullbar').offsetHeight + 130 : 30], maxZoom: 17 };
+    if (calm() || hide || nav) { map.fitBounds(L.latLngBounds(pts), o); return; }
+    // hide the line, glide the camera over, then draw the line once the view has settled
+    const box = map.getContainer(); box.classList.add('drawing');
+    let went = false; const go = () => { if (went) return; went = true; drawOn(); };
+    map.once('moveend', () => setTimeout(go, 30)); setTimeout(go, 1100);
+    map.flyToBounds(L.latLngBounds(pts), { ...o, duration: 0.7, easeLinearity: 0.2 });
+  }
+}
+// Motion: honour the phone's Reduce Motion setting everywhere.
+const calm = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+// The route line draws itself from the start, like a pen on paper.
+function drawOn() {
+  const box = map.getContainer();
+  if (calm()) { box.classList.remove('drawing'); return; }
+  requestAnimationFrame(() => {
+    const el = box.querySelector('.leaflet-overlay-pane path.rt'), cs = box.querySelector('.leaflet-overlay-pane path.rtc');
+    if (!el || !el.getTotalLength) { box.classList.remove('drawing'); return; }
+    const len = el.getTotalLength();
+    for (const p of [el, cs]) { if (!p) continue; p.style.transition = 'none'; p.style.strokeDasharray = len; p.style.strokeDashoffset = len; }
+    el.getBoundingClientRect(); box.classList.remove('drawing');
+    requestAnimationFrame(() => {
+      for (const p of [el, cs]) { if (!p) continue; p.style.transition = 'stroke-dashoffset 1.1s cubic-bezier(.45,.05,.25,1)'; p.style.strokeDashoffset = 0; }
+      setTimeout(() => { for (const p of [el, cs]) { if (p) { p.style.transition = ''; p.style.strokeDasharray = ''; p.style.strokeDashoffset = ''; } } }, 1200);
+    });
+  });
+}
+// Numbers count up to their value.
+function countUp(root) {
+  if (calm()) return;
+  for (const el of root.querySelectorAll('[data-count]')) {
+    const to = parseFloat(el.dataset.count), fmt = el.dataset.fmt, t0 = performance.now(), dur = 700;
+    if (!(to > 0)) continue;
+    const step = (t) => { const k = Math.min(1, (t - t0) / dur), v = to * (1 - Math.pow(1 - k, 3)); el.textContent = fmt === 'km' ? km(v) : Math.round(v); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
   }
 }
 /* ---------- you on the map: a dot, or an arrow once Detour knows which way you're heading ---------- */
 let meMark = null, accMark = null, meRot = null;
-const ME_HTML = '<div class="mearr"><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="me-halo" cx="20" cy="20" r="17"/><path class="me-arrow" d="M20 6l10.5 25L20 25.5 9.5 31z"/><circle class="me-dot" cx="20" cy="20" r="8"/></svg></div>';
+const ME_HTML = '<div class="mearr"><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="me-pulse" cx="20" cy="20" r="9"/><circle class="me-halo" cx="20" cy="20" r="17"/><path class="me-arrow" d="M20 6l10.5 25L20 25.5 9.5 31z"/><circle class="me-dot" cx="20" cy="20" r="8"/></svg></div>';
 const bearing = (a, b) => { const R = Math.PI / 180, y = Math.sin((b.lon - a.lon) * R) * Math.cos(b.lat * R), x = Math.cos(a.lat * R) * Math.sin(b.lat * R) - Math.sin(a.lat * R) * Math.cos(b.lat * R) * Math.cos((b.lon - a.lon) * R); return ((Math.atan2(y, x) / R) + 360) % 360; };
 // Where you're heading: GPS course while you're moving, else the compass, else the way you last moved.
 const head = { gps: null, gpsT: 0, compass: null, compassT: 0, moved: null, last: null };
@@ -207,6 +241,7 @@ let sheetHist = false, sheetClosable = true, ownBack = false;
 function openSheet(html, { closable = true } = {}) {
   if (!sheetHist) { history.pushState({ detour: 'sheet' }, ''); sheetHist = true; }
   sheetClosable = closable;
+  clearTimeout(closeT); $('#sheet').classList.remove('out'); $('#scrim').classList.remove('out');
   $('#sc').innerHTML = html; $('#sheet').hidden = false; $('#scrim').hidden = false; $('#sx').hidden = !closable;
   const h = $('#sc h2'); $('#sheet').setAttribute('aria-label', h ? h.textContent : 'Details');
   $('#sheet').scrollTop = 0; $('#sheet').focus();
@@ -218,8 +253,11 @@ function announce(text, urgent) {
   el.textContent = '';
   setTimeout(() => { el.textContent = text; }, 60);
 }
+let closeT = 0;
 function closeSheet(fromBack) {
-  $('#sheet').hidden = true; $('#scrim').hidden = true;
+  const sh = $('#sheet'), sc = $('#scrim');
+  if (calm() || sh.hidden) { sh.hidden = true; sc.hidden = true; }
+  else { sh.classList.add('out'); sc.classList.add('out'); clearTimeout(closeT); closeT = setTimeout(() => { sh.hidden = true; sc.hidden = true; sh.classList.remove('out'); sc.classList.remove('out'); }, 230); }
   if (sheetHist && fromBack !== true) { sheetHist = false; ownBack = true; history.back(); } else sheetHist = false;
 }
 // Android back button and back swipes: close what's open instead of leaving the app, and never end a walk by accident.
@@ -612,7 +650,7 @@ function onPos(p, sim) {
   $('#wtitle').textContent = s.warn || (hide && !s.end) ? s.v : s.t;
   $('#wsub').textContent = s.warn ? `${to < 20 ? 'Now' : 'In ' + dstr(to)}. ${s.tail}` : s.end ? left : `${to < 20 ? 'Now' : 'In ' + dstr(to)}. ${left}`;
   $('#wcard').classList.toggle('warn', !!s.warn);
-  if (nav.lastSi !== si) { nav.lastSi = si; const said = s.warn || (hide && !s.end) ? s.v : s.t; announce(s.warn ? `${said}. ${s.tail}` : s.end ? said : `${$('#wsub').textContent.split('.')[0]}, ${lcFirst(said)}`, !!s.warn); }
+  if (nav.lastSi !== si) { nav.lastSi = si; const wc = $('#wcard'); wc.classList.remove('bump'); void wc.offsetWidth; wc.classList.add('bump'); const said = s.warn || (hide && !s.end) ? s.v : s.t; announce(s.warn ? `${said}. ${s.tail}` : s.end ? said : `${$('#wsub').textContent.split('.')[0]}, ${lcFirst(said)}`, !!s.warn); }
   $('#warr').style.transform = `rotate(${s.warn || s.end ? 0 : s.dir}deg)`;
   if (hide) { const a = posAt(dist), b = []; for (let d = dist; d <= Math.min(total, dist + 150); d += 10) b.push(ll(posAt(d))); lay.route.clearLayers(); if (b.length > 1) L.polyline([ll(a), ...b], { className: 'ahd', weight: 5, dashArray: '1 9', lineCap: 'round', interactive: false }).addTo(lay.route); }
   if (!nav.preview || S0().voice) {
@@ -758,7 +796,9 @@ function setFull(on) {
   const b = $('#fullbtn'); b.innerHTML = on ? ICON_SHR : ICON_EXP; b.setAttribute('aria-label', on ? 'Smaller map' : 'Bigger map'); b.setAttribute('aria-pressed', on);
   if (on) drawFullbar();
   window.scrollTo(0, 0);
-  setTimeout(() => { map.invalidateSize(); if (nav && nav.pos) map.panTo(ll(nav.pos)); }, 40);
+  // keep the map sized correctly on every frame while it grows or shrinks
+  const t0 = performance.now(), tick = () => { map.invalidateSize({ pan: false }); if (performance.now() - t0 < 520) requestAnimationFrame(tick); else if (nav && nav.pos) map.panTo(ll(nav.pos)); };
+  requestAnimationFrame(tick);
 }
 function drawFullbar() {
   if (!isFull()) return;
@@ -943,14 +983,15 @@ async function renderMe() {
   const segs = [...walked.values()].map((v) => [[v[0], v[1]], [v[2], v[3]]]);
   if (segs.length) { const pl = L.polyline(segs, { className: 'mwk', weight: 4, interactive: false }).addTo(mlay); mmap.fitBounds(pl.getBounds(), { padding: [20, 20], maxZoom: 16 }); }
   const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], m = monday(Date.now()), ti = (new Date().getDay() + 6) % 7, n = weeks[wkKey(Date.now())] || 0, st = streak();
-  $('#goal').innerHTML = `<div class="stats"><div><b>${hist.length}</b><span>walks</span></div><div><b>${km(tot)}</b><span>walked</span></div><div><b>${km(exploredM())}</b><span>different streets</span></div></div>
+  $('#goal').innerHTML = `<div class="stats"><div><b data-count="${hist.length}">${hist.length}</b><span>walks</span></div><div><b data-count="${tot}" data-fmt="km">${km(tot)}</b><span>walked</span></div><div><b data-count="${exploredM()}" data-fmt="km">${km(exploredM())}</b><span>different streets</span></div></div>
    <div class="goal"><div class="hrow"><b style="font-size:1rem">Weekly goal</b><div class="seg" role="group" aria-label="Walks a week">${[2, 3, 5].map((g) => `<button data-g="${g}" aria-pressed="${goal === g}" aria-label="${g} walks a week">${g}</button>`).join('')}</div></div><p class="big"><b>${n} of ${goal}</b>walks this week${st ? `, ${st}-week streak` : ''}</p><div class="days">${days.map((l, i) => { const d = new Date(m); d.setDate(m.getDate() + i); const on = hist.some((h) => new Date(h.t).toDateString() === d.toDateString()); return `<span class="${on ? 'on' : ''}${ti === i ? ' td' : ''}"><i></i>${l}</span>`; }).join('')}</div>${weekRecap()}<p class="note" style="margin-bottom:0">Goals are weekly, so a wet or dark evening never breaks your streak. Skip any walk that doesn't feel safe.</p></div>`;
+  countUp($('#goal'));
   $$('#goal [data-g]').forEach((b) => (b.onclick = () => { goal = +b.dataset.g; store.set('goal', goal); renderMe(); }));
   photoUrls.forEach((u) => URL.revokeObjectURL(u)); photoUrls = [];
   let ph = []; try { ph = await S.photos.all(); } catch {}
   store.set('photoCount', ph.length);
   { const st = X.badgeStats({ hist, exploredM: exploredM(), streak: streak(), photos: ph.length }), got = X.earned(st); store.set('badges', got);
-    $('#badges').innerHTML = `<p class="note" style="margin-top:0">${got.length} of ${X.BADGES.length} earned</p><div class="badges">${X.BADGES.map((b) => `<div class="badge${got.includes(b.id) ? '' : ' off'}">${badgeIcon(b.id)}<b>${esc(b.t)}</b><small>${esc(b.d)}</small></div>`).join('')}</div>`; }
+    $('#badges').innerHTML = `<p class="note" style="margin-top:0">${got.length} of ${X.BADGES.length} earned</p><div class="badges">${X.BADGES.map((b, bi) => `<div class="badge${got.includes(b.id) ? '' : ' off'}" style="--i:${bi}">${badgeIcon(b.id)}<b>${esc(b.t)}</b><small>${esc(b.d)}</small></div>`).join('')}</div>`; }
   ph.forEach((p, i) => { L.marker([p.lat, p.lon], { icon: L.divIcon({ className: '', html: `<span class="pin-n">${i + 1}</span>`, iconSize: [28, 28] }), keyboard: false }).addTo(mlay); });
   $('#diary').innerHTML = ph.length ? `<div class="diary">${ph.map((p, i) => { const u = URL.createObjectURL(p.blob); photoUrls.push(u); return `<figure><img src="${u}" alt="Photo ${i + 1}"><span class="n">${i + 1}</span><button class="del" data-dd="${esc(p.id)}" aria-label="Delete photo ${i + 1}">×</button><figcaption>${new Date(p.t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}<span>${hm(new Date(p.t))}</span></figcaption></figure>`; }).join('')}</div><p class="note">Only you can see your diary. The numbers match the pins on your map.</p>` : '<p class="note">Take a photo during a walk, or add one when you finish, and it gets pinned to your map. Photos stay on this phone.</p>';
   $$('#diary [data-dd]').forEach((b) => (b.onclick = async () => { await S.photos.del(b.dataset.dd); renderMe(); toast('Photo deleted'); }));
@@ -1009,6 +1050,7 @@ function show(v) {
   if (nav && v !== 'walk') return;
   $$('.view').forEach((s) => (s.hidden = s.id !== 'v-' + v));
   $$('.tabs button').forEach((b) => (b.dataset.v === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
+  $('.tabs').style.setProperty('--ti', ['walk', 'saved', 'me'].indexOf(v));
   window.scrollTo(0, 0);
   if (v === 'walk') setTimeout(() => map.invalidateSize(), 30);
   if (v === 'saved') renderSaved();
