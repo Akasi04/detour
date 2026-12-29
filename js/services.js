@@ -78,7 +78,7 @@ export function sunCalc(lat, lng, day = new Date()) {
 
 // Heights along a route, up to 100 points in one call.
 export async function heights(pts) {
-  const u = `https://api.open-meteo.com/v1/elevation?latitude=${pts.map((p) => p.lat.toFixed(5)).join(',')}&longitude=${pts.map((p) => p.lon.toFixed(5)).join(',')}`;
+  const u = `https://api.open-meteo.com/v1/elevation?latitude=${pts.map((p) => p.lat.toFixed(4)).join(',')}&longitude=${pts.map((p) => p.lon.toFixed(4)).join(',')}`;
   const r = await tfetch(u, {}, 15000);
   if (!r.ok) throw new Error('Height server said ' + r.status);
   return (await r.json()).elevation;

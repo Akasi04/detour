@@ -43,6 +43,7 @@
 <tr><td>OpenStreetMap tiles</td><td>A backup map, only if OpenFreeMap fails</td><td>Which map tiles you view</td></tr>
 <tr><td>GitHub Pages</td><td>Hosting the app itself</td><td>Standard web server logs, such as IP address and browser type</td></tr>
 </table>
+<p><b>No third-party SDKs.</b> Detour contains no analytics, advertising, crash-reporting or social-media code. The only code from others is open-source software that runs on your phone and sends nothing anywhere by itself: Leaflet and MapLibre (map display). The font is served from Detour's own site, not from Google.</p>
 <p>These organisations decide for themselves how they handle these requests, under their own privacy policies. Some of them are outside your country, including in the EU and the US. We don't send them your name, your walk history or anything else stored in the app.</p>
 <p><b>Sharing you choose to do.</b> When you tap <b>Tell someone</b>, <b>Send my location</b> or share a GPX file, Detour opens your phone's own sharing options and you decide who receives it. We don't see it.</p>
 
@@ -57,13 +58,26 @@
 <h2>Children</h2>
 <p>Detour isn't aimed at children under 13 and doesn't knowingly collect information from anyone. Because there are no accounts, no profiles and nothing about you reaches us, the app follows high-privacy defaults throughout, in line with the UK Age Appropriate Design Code. Younger walkers should use Detour with a parent or carer.</p>
 
+<h2 id="delete">Deleting your data</h2>
+<p>Everything Detour keeps is on your phone, so you can delete it straight away: open <b>You → Privacy and your data → Delete everything</b>. That removes your walks, photos, home, reports, settings and saved map data. Removing Detour from your home screen and clearing the site's data in your browser settings does the same. If you'd like us to confirm we hold nothing about you, or have a question, email <b>[CONTACT EMAIL]</b> with the subject "Data request". We'll reply within one month (UK) or 30 days (Canada and the US), and we'll never ask for more than we need to answer you.</p>
+
 <h2>Your rights</h2>
 <p>Under UK GDPR, Canada's PIPEDA and provincial laws (including Québec's Law 25), and US state laws (including California's CCPA/CPRA), you have rights to access, correct, delete and move your personal information, and to object to certain uses. Because your information stays on your phone, you can do all of this yourself in the app. If you have any question or request, contact us at <b>[CONTACT EMAIL]</b> and we'll reply within one month (UK) or 30 days (Canada and the US).</p>
 <p><b>We do not sell or share personal information</b> for advertising, and we don't use it for profiling or automated decisions. Browser "Do Not Track" and Global Privacy Control signals have nothing to switch off, because Detour doesn't track you.</p>
 <p>You can also complain to a regulator: the <a href="https://ico.org.uk/make-a-complaint/">Information Commissioner's Office</a> (UK), the <a href="https://www.priv.gc.ca/">Office of the Privacy Commissioner of Canada</a> or your provincial commissioner, or your state Attorney General or the <a href="https://cppa.ca.gov/">California Privacy Protection Agency</a> (US).</p>
 
-<h2>Cookies and similar technology</h2>
-<p>Detour uses no cookies. It uses your browser's local storage only to keep the things listed above working on your phone, which the UK's PECR treats as strictly necessary.</p>
+<h2 id="cookies">Cookies and storage on your phone</h2>
+<p>Detour sets <b>no cookies</b> and has no adverts, analytics or tracking. It does keep the following in your browser's storage on your phone, only so the app works. Under the UK's PECR, and similar rules in Canada and the US, storage that's strictly necessary for something you asked for doesn't need a consent banner, which is why Detour doesn't show one.</p>
+<table>
+<tr><th>What</th><th>Where on your phone</th><th>How long</th></tr>
+<tr><td>Settings, units, weekly goal, dog details, home</td><td>Local storage</td><td>Until you change or delete them</td></tr>
+<tr><td>Walk history and streets explored</td><td>Local storage</td><td>30 days or a year (you choose)</td></tr>
+<tr><td>Saved walks and path reports</td><td>Local storage</td><td>Until you delete them; reports expire after 30 days</td></tr>
+<tr><td>A walk in progress, so you can carry on if the app closes</td><td>Local storage</td><td>Deleted when the walk ends, or after 4 hours</td></tr>
+<tr><td>Diary photos</td><td>IndexedDB</td><td>Until you delete them</td></tr>
+<tr><td>Map data for areas you've walked, the map style and the latest forecast</td><td>IndexedDB and local storage</td><td>7 days (forecast: 20 minutes)</td></tr>
+<tr><td>The app's own files, so it opens offline</td><td>Cache storage</td><td>Replaced with each new version</td></tr>
+</table>
 
 <h2>Security</h2>
 <p>The app is served over a secure (https) connection. Anyone who can unlock your phone can open the app, so keep your phone locked.</p>
@@ -76,7 +90,7 @@
 <li>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, available under the Open Database License</li>
 <li>Map tiles from <a href="https://openfreemap.org">OpenFreeMap</a>, using <a href="https://www.openmaptiles.org/">OpenMapTiles</a> (CC BY 4.0)</li>
 <li>Weather and heights from <a href="https://open-meteo.com">Open-Meteo</a> (CC BY 4.0)</li>
-<li><a href="https://leafletjs.com">Leaflet</a> (BSD 2-Clause), <a href="https://maplibre.org">MapLibre GL JS</a> (BSD 3-Clause) and MapLibre GL Leaflet (ISC)</li>
+<li><a href="https://leafletjs.com">Leaflet</a> (BSD 2-Clause, licence in vendor/leaflet), <a href="https://maplibre.org">MapLibre GL JS</a> (BSD 3-Clause) and MapLibre GL Leaflet (ISC)</li>
 <li>Nunito font by Vernon Adams and contributors (SIL Open Font License 1.1)</li>
 </ul>
 </main>

@@ -67,7 +67,7 @@ button:active{transform:scale(.97)}button{transition:transform .12s,background .
 .status p{margin:0;font-weight:600;color:var(--muted);font-size:0.824rem}
 .wcard{position:absolute;top:calc(12px + env(safe-area-inset-top));left:12px;right:12px;display:flex;gap:14px;align-items:center;padding:14px 16px;border-radius:28px;background:linear-gradient(180deg,var(--brand2),var(--brand));color:var(--onbrand);box-shadow:0 10px 30px rgb(29 91 63/.4);z-index:600}
 .wico{width:56px;height:56px;flex:none;display:grid;place-items:center;border-radius:20px;background:rgb(255 255 255/.2);color:inherit}.wico .ic{width:30px;height:30px;stroke-width:2.6;transition:transform .3s}
-.wcard h2{font-size:1.294rem;line-height:1.15}.wcard p{margin:3px 0 0;font-size:0.882rem;font-weight:600;opacity:.85}
+.wcard h1{font-size:1.294rem;line-height:1.15}.wcard p{margin:3px 0 0;font-size:0.882rem;font-weight:600;opacity:.85}
 .wcard.warn{background:linear-gradient(180deg,#d99227,#b06d0c);color:#fff;box-shadow:0 10px 30px rgb(176 109 12/.4)}
 .offroute{position:absolute;left:12px;right:12px;bottom:44px;padding:14px;border-radius:26px;box-shadow:var(--sh2);z-index:600;display:grid;gap:10px}
 .offroute .btn{min-height:48px}
@@ -248,7 +248,7 @@ h1,h2,h3{font-weight:800}
 .netbar{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:1150;width:max-content;max-width:calc(100% - 24px);padding:10px 16px;border-radius:999px;background:#3a2a14;color:#ffe2b8;font-weight:700;font-size:.82rem;text-align:center;box-shadow:var(--sh2)}
 .from>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .via-c{max-width:100%}.via-c .vtx{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rcard h1,.wcard h2{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.rcard h1,.wcard h1{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .item strong,.hist span,.opt b,.diary figcaption{overflow-wrap:anywhere}
 @media (max-width:330px){.trio .btn{font-size:.8rem;padding:0 6px}.acts .btn{padding:0 10px}.tabs button{font-size:.7rem}.badges{grid-template-columns:repeat(2,minmax(0,1fr))}.dist b{font-size:2.3rem}}
 /* Landscape phones: map on the left, controls on the right */
@@ -302,3 +302,9 @@ h1,h2,h3{font-weight:800}
 .diary figure{animation:pop .4s var(--spring) both}
 @media (prefers-reduced-motion:reduce){.tabs::before{transition:none}.me-pulse{display:none}}
 .drawing .leaflet-overlay-pane path.rt,.drawing .leaflet-overlay-pane path.rtc{opacity:0}
+
+/* legal and accessibility pass */
+.h-s{font-size:1rem;margin:0}
+.btn.danger{background:#c62828}
+.wcard.warn{background:linear-gradient(180deg,#a35d08,#7a4405)}
+@media (prefers-color-scheme:dark){.btn.danger{background:#c62828}}

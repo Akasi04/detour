@@ -237,8 +237,9 @@ function fail(title, text, buttons = []) {
 }
 let tt;
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 3000); }
-let sheetHist = false, sheetClosable = true, ownBack = false;
+let sheetHist = false, sheetClosable = true, ownBack = false, sheetFrom = null;
 function openSheet(html, { closable = true } = {}) {
+  if ($('#sheet').hidden) sheetFrom = document.activeElement;
   if (!sheetHist) { history.pushState({ detour: 'sheet' }, ''); sheetHist = true; }
   sheetClosable = closable;
   clearTimeout(closeT); $('#sheet').classList.remove('out'); $('#scrim').classList.remove('out');
@@ -256,6 +257,7 @@ function announce(text, urgent) {
 let closeT = 0;
 function closeSheet(fromBack) {
   const sh = $('#sheet'), sc = $('#scrim');
+  if (sheetFrom && document.contains(sheetFrom) && sheetFrom.offsetParent) { try { sheetFrom.focus({ preventScroll: true }); } catch {} } sheetFrom = null;
   if (calm() || sh.hidden) { sh.hidden = true; sc.hidden = true; }
   else { sh.classList.add('out'); sc.classList.add('out'); clearTimeout(closeT); closeT = setTimeout(() => { sh.hidden = true; sc.hidden = true; sh.classList.remove('out'); sc.classList.remove('out'); }, 230); }
   if (sheetHist && fromBack !== true) { sheetHist = false; ownBack = true; history.back(); } else sheetHist = false;
@@ -275,6 +277,15 @@ window.addEventListener('popstate', () => {
 $('#sx').onclick = closeSheet;
 $('#scrim').onclick = () => { if (!$('#sx').hidden) closeSheet(); };
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#sheet').hidden && !$('#sx').hidden) closeSheet(); });
+// Tab and Shift+Tab stay inside an open popup, as they do in native dialogs.
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Tab' || $('#sheet').hidden) return;
+  const f = [...$('#sheet').querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),textarea,[tabindex]:not([tabindex="-1"])')].filter((x) => x.offsetParent);
+  if (!f.length) return;
+  const first = f[0], last = f[f.length - 1];
+  if (e.shiftKey && (document.activeElement === first || document.activeElement === $('#sheet'))) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
 async function shareOrCopy(text, title) {
   if (navigator.share) { try { await navigator.share({ title, text }); return true; } catch (e) { if (e.name === 'AbortError') return false; } }
   try { await navigator.clipboard.writeText(text); toast('Copied. Paste it into a message'); return true; } catch { toast('Select the text to copy it'); return false; }
@@ -436,7 +447,7 @@ function drawSum() {
   const wxBox = w && w.warn ? `<div class="dusk"><b>Weather to watch</b>${w.ice ? `<span>Down to ${tmp(w.minT)} while you're out. Bridges, steps and footpaths ice over first.</span>` : ''}${w.heavy ? `<span>Heavy rain from ${hm(new Date(w.heavy.t))}. Riverside and unpaved paths can flood.</span>` : ''}${w.gust ? `<span>Gusts up to ${gustTxt(w.gmax)}. Branches can come down under trees.</span>` : ''}${!cur.title && adj.length ? `<span>This route already ${andList(adj)}.</span>` : ''}${bt && !hot ? `<span><b>It looks better from ${hm(bt)}</b>: dry, calmer and above freezing.</span>` : ''}</div>` : '';
   const dogBox = cur.pois ? dogSafety(st, w, hot, bt) : '';
   const pr = cur.prof;
-  const height = pr ? `<div class="hrow" style="margin-bottom:4px"><h3 style="font-size:1rem">Height</h3><span class="note" style="margin:0">${pr.climb} m of climbing</span></div><div class="prof" id="prof"></div>${pr.steep.length ? `<p class="note" style="margin-top:-8px">Orange marks steep sections${w && w.ice ? ', which ice over first' : ''}.${prefs.flat ? '' : ' Tap Flat to avoid hills and steps.'}</p>` : ''}` : pr === false ? '' : '<p class="note">Checking the hills…</p>';
+  const height = pr ? `<div class="hrow" style="margin-bottom:4px"><h2 class="h-s">Height</h2><span class="note" style="margin:0">${pr.climb} m of climbing</span></div><div class="prof" id="prof"></div>${pr.steep.length ? `<p class="note" style="margin-top:-8px">Orange marks steep sections${w && w.ice ? ', which ice over first' : ''}.${prefs.flat ? '' : ' Tap Flat to avoid hills and steps.'}</p>` : ''}` : pr === false ? '' : '<p class="note">Checking the hills…</p>';
   $('#sum').innerHTML = `${darkBox}${wxBox}${dogBox}
   ${cur.vias.length && cur.len > D * 1.25 ? `<p class="note">Your stops make this loop ${km(cur.len)}, longer than the ${km(D)} you asked for.</p>` : ''}
   ${height}
@@ -457,14 +468,14 @@ function dogSafety(st, w, hot, bt) {
   if (st.lead > 0.02) items.push(`${ICON.paw}<span><b>Lead on for ${P(st.lead)}</b><small>Along roads and paths signed dogs-on-leads. Detour tells you before each one.</small></span>`);
   if (st.grids) items.push(`${ICON.warn}<span><b>${st.grids} cattle grid${st.grids > 1 ? 's' : ''}</b><small>Never let ${n} walk over one. Legs and paws get caught. Use the gate at the side.</small></span>`);
   if (st.stiles) items.push(`${ICON.warn}<span><b>${st.stiles} stile${st.stiles > 1 ? 's' : ''}</b><small>Some have a dog gate at the side. If not, you may need to lift ${n} over.</small></span>`);
-  if (st.track > 0.05 || st.stiles) items.push(`${ICON.warn}<span><b>Fields may have livestock</b><small>Keep ${n} on a short lead near cows and sheep. If cattle chase you, let go of the lead and get to safety. Your dog will outrun them.</small></span>`);
+  if (st.track > 0.05 || st.stiles) items.push(`${ICON.warn}<span><b>Fields may have livestock</b><small>Keep ${n} on a short lead near cows and sheep. If cattle chase you, let go of the lead and get to safety. Dogs can usually outrun cattle.</small></span>`);
   items.push(`${ICON.drop}<span><b>${ps.water.length ? `${ps.water.length} drinking water point${ps.water.length > 1 ? 's' : ''} on the way` : 'No mapped water on this route'}</b><small>${ps.water.length ? 'Shown as blue dots on the map. ' : ''}Bring water for ${n}${w && w.maxT >= 18 ? ', especially today' : ''}.</small></span>`);
   items.push(`${ICON.bin}<span><b>${ps.bin.length ? `${ps.bin.length} dog bin${ps.bin.length > 1 ? 's' : ''} near the route` : 'No mapped dog bins'}</b><small>${ps.bin.length ? 'Shown as brown dots. ' : ''}Bring bags. Any public bin is fine for bagged waste.</small></span>`);
   if (ps.park.length) items.push(`${ICON.leaf}<span><b>${ps.park.map((p) => esc(p.name || 'Dog park')).join(', ')}</b><small>A fenced dog area near the route, good for time off the lead.</small></span>`);
   if (cur.dark) items.push(`${ICON.lamp}<span><b>Make ${n} easy to see</b><small>A light-up collar or reflective lead helps drivers and cyclists spot your dog in the dark.</small></span>`);
   if (w && w.frost) items.push(`${ICON.cloud}<span><b>Grit and ice</b><small>Road grit stings paws. Wipe ${n}'s paws when you get home, and keep off frozen ponds.</small></span>`);
   const heat = hot ? `<div class="dusk"><b>Too warm for paws?</b><span>Up to ${tmp(w.maxT)} while you're out. Tarmac gets much hotter than the air. Put the back of your hand on the pavement for 7 seconds: if it's too hot for you, it's too hot for ${n}.</span><span>This route already sticks to grass and earth paths where it can.</span>${bt ? `<span><b>It's cooler from ${hm(bt)}</b>. Early morning and evening are best.</span>` : '<span>Early morning and late evening are the coolest times. Bring water and keep it short.</span>'}</div>` : '';
-  return `${heat}<h3 style="font-size:1rem;margin:4px 0 0">Walking with ${n}</h3><ul class="pl-list" style="margin-top:8px">${items.map((i) => `<li>${i}</li>`).join('')}</ul>`;
+  return `${heat}<h2 class="h-s" style="margin:4px 0 0">Walking with ${n}</h2><ul class="pl-list" style="margin-top:8px">${items.map((i) => `<li>${i}</li>`).join('')}</ul>`;
 }
 const bar = (l, v, c) => `<div class="bar"><span>${l}</span><i><b style="width:${P(v)};background:${c}"></b></i><span>${P(v)}</span></div>`;
 function drawProf() {
@@ -741,7 +752,7 @@ function finishWalk(arrived) {
   const goalHit = weeks[wkKey(Date.now())] === goal;
   openSheet(`<h2>${arrived ? 'Walk done' : 'Walk ended'}</h2>${goalHit ? `<div class="safe">${ICON.check}<span><b>Weekly goal reached.</b> ${goal} walks this week.</span></div>` : ''}${newB.map((b) => `<div class="badge-new">${badgeIcon(b.id)}<span><b>New badge: ${esc(b.t)}</b><small>${esc(b.d)}</small></span></div>`).join('')}${cut ? '<p class="lead">You headed back early. That\'s always the right call when something feels off.</p>' : ''}<p class="lead">${km(walkedM)} in ${minsTaken} minute${minsTaken === 1 ? '' : 's'}. ${Math.round((walkedM ? fresh / walkedM : 0) * 100)}% of it was new to you.</p><p>You've walked ${km(exploredM())} of different streets and paths, and done ${weeks[wkKey(Date.now())]} of ${goal} walks this week.</p>
    <div class="fld">Add a photo to your diary<label class="pick"><input type="file" id="dph" accept="image/*"><span id="dphl">Choose a photo</span></label></div><p class="note" style="margin-top:-6px">It's pinned where you are now. Photos stay on this phone.</p>
-   <button class="btn go wide" id="sharew">${ICON.share}Share this walk</button><p class="note">Makes a picture for stories with your walk's shape and numbers. The first and last 400 m are left off, so it never shows where you live.</p>
+   <button class="btn go wide" id="sharew">${ICON.share}Share this walk</button><p class="note">Makes a picture for stories with your walk's shape and numbers. The first and last 400 m are left off, so it doesn't show where you started.</p>
    <button class="btn wide" data-close>Close</button>`);
   $('#sharew').onclick = () => shareWalk({ pts: n.routePts, title: cur.title || `My ${km(walkedM)} Detour`, lines: [km(walkedM), `${minsTaken} min${minsTaken === 1 ? '' : 's'} · ${Math.round(fresh_ * 100)}% new to me`] });
   renderPicks();
@@ -993,7 +1004,7 @@ async function renderMe() {
   { const st = X.badgeStats({ hist, exploredM: exploredM(), streak: streak(), photos: ph.length }), got = X.earned(st); store.set('badges', got);
     $('#badges').innerHTML = `<p class="note" style="margin-top:0">${got.length} of ${X.BADGES.length} earned</p><div class="badges">${X.BADGES.map((b, bi) => `<div class="badge${got.includes(b.id) ? '' : ' off'}" style="--i:${bi}">${badgeIcon(b.id)}<b>${esc(b.t)}</b><small>${esc(b.d)}</small></div>`).join('')}</div>`; }
   ph.forEach((p, i) => { L.marker([p.lat, p.lon], { icon: L.divIcon({ className: '', html: `<span class="pin-n">${i + 1}</span>`, iconSize: [28, 28] }), keyboard: false }).addTo(mlay); });
-  $('#diary').innerHTML = ph.length ? `<div class="diary">${ph.map((p, i) => { const u = URL.createObjectURL(p.blob); photoUrls.push(u); return `<figure><img src="${u}" alt="Photo ${i + 1}"><span class="n">${i + 1}</span><button class="del" data-dd="${esc(p.id)}" aria-label="Delete photo ${i + 1}">×</button><figcaption>${new Date(p.t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}<span>${hm(new Date(p.t))}</span></figcaption></figure>`; }).join('')}</div><p class="note">Only you can see your diary. The numbers match the pins on your map.</p>` : '<p class="note">Take a photo during a walk, or add one when you finish, and it gets pinned to your map. Photos stay on this phone.</p>';
+  $('#diary').innerHTML = ph.length ? `<div class="diary">${ph.map((p, i) => { const u = URL.createObjectURL(p.blob); photoUrls.push(u); return `<figure><img src="${u}" alt="Diary photo ${i + 1}, taken ${new Date(p.t).toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' })} at ${hm(new Date(p.t))}"><span class="n">${i + 1}</span><button class="del" data-dd="${esc(p.id)}" aria-label="Delete photo ${i + 1}">×</button><figcaption>${new Date(p.t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}<span>${hm(new Date(p.t))}</span></figcaption></figure>`; }).join('')}</div><p class="note">Only you can see your diary. The numbers match the pins on your map.</p>` : '<p class="note">Take a photo during a walk, or add one when you finish, and it gets pinned to your map. Photos stay on this phone.</p>';
   $$('#diary [data-dd]').forEach((b) => (b.onclick = async () => { await S.photos.del(b.dataset.dd); renderMe(); toast('Photo deleted'); }));
   $('#homebox').innerHTML = home ? `<div class="item"><span style="flex:1"><strong>Home is set</strong><small>Saved on this phone only. Used for "Start from home" and Head home.</small></span><button class="btn" id="clrhome">Clear</button></div>` : `<p class="note" style="margin-top:0">Set home to start loops from your door in one tap. It's saved on this phone only.</p><button class="btn wide" id="sethome">${ICON.home}Set home to where I am now</button>`;
   const sh = $('#sethome'); if (sh) sh.onclick = async () => { try { await locate(); home = { lat: here.lat, lon: here.lon }; store.set('home', home); toast('Home saved on this phone'); renderMe(); } catch { toast("Couldn't find where you are"); } };
@@ -1032,7 +1043,7 @@ function setDog(on) {
 function openTips() {
   openSheet(`<h2>Safety tips</h2><ul class="pl-list">
    <li>${ICON.share}<span><b>Tell someone</b><small>Send your route and the time you'll be back before you set off.</small></span></li>
-   <li>${ICON.home}<span><b>Turn back early</b><small>Tap Head home now at any point for the quickest, best-lit way back.</small></span></li>
+   <li>${ICON.home}<span><b>Turn back early</b><small>Tap Head home now at any point for the quickest way back, on lit streets as far as the map knows.</small></span></li>
    <li>${ICON.sun}<span><b>Check the light</b><small>Leave time to finish before sunset, or switch on Well-lit.</small></span></li>
    <li>${ICON.cloud}<span><b>Check the weather</b><small>Detour flags ice, heavy rain and strong wind. Footpaths and bridges ice over first.</small></span></li>
    <li>${ICON.warn}<span><b>Trust what you see</b><small>The map can be out of date. If a path looks closed, flooded or unsafe, turn back and report it.</small></span></li>
@@ -1063,7 +1074,7 @@ new ResizeObserver(() => { map.invalidateSize(); if (cur && !nav) drawProf(); })
 function onboard() {
   openSheet(`<h2>Before your first walk</h2><ul class="pl-list">
    <li>${ICON.shield}<span><b>Routes are suggestions</b><small>Maps can be out of date. Follow signs and closures, and use your own judgement near water and roads.</small></span></li>
-   <li>${ICON.home}<span><b>Head home any time</b><small>During a walk, one tap finds the quickest, best-lit way back.</small></span></li>
+   <li>${ICON.home}<span><b>Head home any time</b><small>During a walk, one tap finds the quickest way back, sticking to lit streets as far as the map knows.</small></span></li>
    <li>${ICON.sun}<span><b>Light and weather</b><small>Detour checks sunset, ice, rain and wind, and sticks to lit streets after dark.</small></span></li>
    <li>${ICON.pin}<span><b>Your walks stay on this phone</b><small>Detour has no accounts and no servers of its own. To draw maps and check the weather, it sends an approximate location to the map and weather services. <a href="privacy.html">Privacy notice</a></small></span></li></ul>
    <button class="btn go wide" id="obloc">${ICON.cross}Use my location</button><button class="btn wide" id="obplace" style="margin-top:10px">Choose a place instead</button>`, { closable: false });

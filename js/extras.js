@@ -63,7 +63,7 @@ export function buzz(kind) {
 
 /* ---------- share card ---------- */
 // A 1080 x 1920 picture for stories: the shape of your walk and its numbers, with no map behind it.
-// `pts` should already have the first and last 400 m removed, so the card never shows your door.
+// `pts` should already have the first and last 400 m removed, so the card doesn't show where you started.
 export async function shareCard({ pts, title, lines, date }) {
   const W = 1080, H = 1920, c = document.createElement('canvas');
   c.width = W; c.height = H;

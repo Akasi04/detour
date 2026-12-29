@@ -30,3 +30,28 @@ What's already built into Detour, and what still needs a person (and, before a p
 - **Email or push marketing** brings in PECR (UK), CASL (Canada, which is strict on consent) and CAN-SPAM (US).
 - **Payments** bring in consumer-contract rules: clear pricing, cancellation rights and, in the UK, the 14-day cooling-off period for digital services.
 - **Health or fitness tracking claims**: keep wording to general wellbeing. Medical claims bring in medical-device rules.
+
+## The 20-point "don't get sued" check
+
+| # | Item | Status in Detour |
+|---|---|---|
+| 1 | Privacy policy | Done: `privacy.html` (fill in the placeholders) |
+| 2 | Terms of service | Done: `terms.html` (fill in the placeholders) |
+| 3 | Refund policy | Done: the app is free; terms say how refunds would work if anything paid is ever added |
+| 4 | Cookie policy | Done: the privacy notice lists every item kept on the phone and for how long |
+| 5 | Cookie consent banner | Not needed: no cookies or tracking, only strictly necessary storage (PECR exemption). Needed if you ever add analytics or ads |
+| 6 | Form consents | Checked: no pre-ticked consent boxes; location and motion are asked for only when used |
+| 7 | No unnecessary data | Checked: nothing goes to a server of ours; locations sent to services are rounded (weather about 1 km, map data about 100 m, heights about 10 m) |
+| 8 | Third-party SDKs | Checked: none. No analytics, ads, crash reporting or social code. The font is self-hosted |
+| 9 | Dark patterns | Checked: no nagging, no tricks to stay subscribed, destructive actions in red and clearly named |
+| 10 | Hidden fees | None: free, no ads, no in-app purchases, stated in the app and the terms |
+| 11 | Fake reviews | None shown |
+| 12 | Unsupported claims | Fixed: lighting and safety wording now says "as far as the map knows"; dog and privacy wording softened to what the app can promise |
+| 13 | Alt text | Done: diary photos describe when they were taken; icons are hidden from screen readers; the map is labelled |
+| 14 | Colour contrast | Fixed: the dark-mode emergency button and the amber warning card. Every screen passes WCAG 2.2 AA contrast in light and dark mode (axe) |
+| 15 | Keyboard navigation | Done: everything reachable by keyboard, visible focus, popups keep focus inside and return it on close |
+| 16 | Business details | Placeholders in the app's About section, privacy notice and terms: add your name or company, address and contact email |
+| 17 | Age consent for kids' data | Not needed while no data is collected; terms say under-13s should use it with a parent. Needed if accounts arrive |
+| 18 | Unsubscribe link in emails | Not applicable: Detour sends no emails. Needed (PECR, CASL, CAN-SPAM) if you ever do |
+| 19 | Licensed fonts and images | Checked: Nunito (OFL), Leaflet (BSD-2), MapLibre (BSD-3), map data (ODbL) and tiles (CC BY) are credited; icons are original |
+| 20 | Data deletion requests | Done: Delete everything in the app, plus a contact route in the privacy notice |
