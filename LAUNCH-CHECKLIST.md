@@ -16,7 +16,7 @@ What's already built into Mossway, and what still needs a person (and, before a 
 
 ## Needs you before a public launch
 
-1. **Fill in the placeholders** in `privacy.html` and `terms.html`: your name or company, a postal address, a contact email (use a dedicated one, not a personal address), the date, and which country's law governs the terms.
+1. ~~**Fill in the placeholders**~~ Done: trading as Mossway, with address, contact email, date and England and Wales law.
 2. **Decide who runs Mossway.** A sole trader or a limited company. A company limits your personal liability, which matters for a safety-related app.
 3. **UK ICO data protection fee.** Probably not needed while the app collects nothing on a server, but check the ICO's self-assessment at ico.org.uk. You will need it once accounts or community features arrive.
 4. **Weather service licence.** Open-Meteo's free plan is for non-commercial use only. If Mossway makes money (ads, subscriptions, a paid app), switch to their commercial plan.
@@ -35,8 +35,8 @@ What's already built into Mossway, and what still needs a person (and, before a 
 
 | # | Item | Status in Mossway |
 |---|---|---|
-| 1 | Privacy policy | Done: `privacy.html` (fill in the placeholders) |
-| 2 | Terms of service | Done: `terms.html` (fill in the placeholders) |
+| 1 | Privacy policy | Done: `privacy.html` |
+| 2 | Terms of service | Done: `terms.html` |
 | 3 | Refund policy | Done: the app is free; terms say how refunds would work if anything paid is ever added |
 | 4 | Cookie policy | Done: the privacy notice lists every item kept on the phone and for how long |
 | 5 | Cookie consent banner | Not needed: no cookies or tracking, only strictly necessary storage (PECR exemption). Needed if you ever add analytics or ads |
@@ -50,7 +50,7 @@ What's already built into Mossway, and what still needs a person (and, before a 
 | 13 | Alt text | Done: diary photos describe when they were taken; icons are hidden from screen readers; the map is labelled |
 | 14 | Colour contrast | Fixed: the dark-mode emergency button and the amber warning card. Every screen passes WCAG 2.2 AA contrast in light and dark mode (axe) |
 | 15 | Keyboard navigation | Done: everything reachable by keyboard, visible focus, popups keep focus inside and return it on close |
-| 16 | Business details | Placeholders in the app's About section, privacy notice and terms: add your name or company, address and contact email |
+| 16 | Business details | Done: trader name, postal address and contact email in the app's About section, privacy notice and terms |
 | 17 | Age consent for kids' data | Not needed while no data is collected; terms say under-13s should use it with a parent. Needed if accounts arrive |
 | 18 | Unsubscribe link in emails | Not applicable: Mossway sends no emails. Needed (PECR, CASL, CAN-SPAM) if you ever do |
 | 19 | Licensed fonts and images | Checked: Nunito (OFL), Leaflet (BSD-2), MapLibre (BSD-3), map data (ODbL) and tiles (CC BY) are credited; icons are original |
