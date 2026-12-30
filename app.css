@@ -308,3 +308,11 @@ h1,h2,h3{font-weight:800}
 .btn.danger{background:#c62828}
 .wcard.warn{background:linear-gradient(180deg,#a35d08,#7a4405)}
 @media (prefers-color-scheme:dark){.btn.danger{background:#c62828}}
+/* segmented switches (Distance/Time, units, history, weekly goal): a thumb that slides and springs */
+.seg{position:relative;isolation:isolate}
+.seg::before{content:"";position:absolute;top:4px;bottom:4px;left:0;width:var(--sw,0);border-radius:999px;background:var(--panel);box-shadow:var(--sh1);transform:translateX(var(--sx,0));opacity:var(--so,0);transition:transform .5s var(--spring),width .5s var(--spring);z-index:-1}
+.seg.seg-now::before{transition:none}
+.seg.seg-on [aria-pressed=true]{background:transparent;box-shadow:none}
+.seg button{position:relative}
+.seg.seg-on button:active{transform:scale(.94)}
+@media (prefers-reduced-motion:reduce){.seg::before{transition:none}}

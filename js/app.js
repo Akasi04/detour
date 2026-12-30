@@ -163,6 +163,25 @@ function drawOn() {
     });
   });
 }
+// Segmented switches: a thumb slides under the chosen option and springs into place.
+const segRO = new ResizeObserver((es) => es.forEach((e) => placeThumb(e.target, true)));
+function placeThumb(seg, instant) {
+  const on = seg.querySelector('[aria-pressed="true"]');
+  if (!on || !seg.offsetWidth) return;
+  if (!seg.classList.contains('seg-on')) { instant = true; seg.classList.add('seg-on'); segRO.observe(seg); }
+  if (instant) seg.classList.add('seg-now');
+  seg.style.setProperty('--sx', on.offsetLeft + 'px'); seg.style.setProperty('--sw', on.offsetWidth + 'px'); seg.style.setProperty('--so', 1);
+  if (instant) requestAnimationFrame(() => requestAnimationFrame(() => seg.classList.remove('seg-now')));
+}
+new MutationObserver((ms) => {
+  const segs = new Set();
+  for (const m of ms) {
+    if (m.type === 'attributes') { const g = m.target.closest && m.target.closest('.seg'); if (g) segs.add(g); }
+    else for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.matches('.seg')) segs.add(n); n.querySelectorAll && n.querySelectorAll('.seg').forEach((g) => segs.add(g)); }
+  }
+  segs.forEach((g) => placeThumb(g));
+}).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-pressed'] });
+requestAnimationFrame(() => document.querySelectorAll('.seg').forEach((g) => placeThumb(g, true)));
 // Numbers count up to their value.
 function countUp(root) {
   if (calm()) return;
