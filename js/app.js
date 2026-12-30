@@ -173,7 +173,7 @@ function countUp(root) {
     requestAnimationFrame(step);
   }
 }
-/* ---------- you on the map: a dot, or an arrow once Detour knows which way you're heading ---------- */
+/* ---------- you on the map: a dot, or an arrow once Mossway knows which way you're heading ---------- */
 let meMark = null, accMark = null, meRot = null;
 const ME_HTML = '<div class="mearr"><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="me-pulse" cx="20" cy="20" r="9"/><circle class="me-halo" cx="20" cy="20" r="17"/><path class="me-arrow" d="M20 6l10.5 25L20 25.5 9.5 31z"/><circle class="me-dot" cx="20" cy="20" r="8"/></svg></div>';
 const bearing = (a, b) => { const R = Math.PI / 180, y = Math.sin((b.lon - a.lon) * R) * Math.cos(b.lat * R), x = Math.cos(a.lat * R) * Math.sin(b.lat * R) - Math.sin(a.lat * R) * Math.cos(b.lat * R) * Math.cos((b.lon - a.lon) * R); return ((Math.atan2(y, x) / R) + 360) % 360; };
@@ -301,7 +301,7 @@ function locate() {
 }
 function locFail(e) {
   const denied = e && e.code === 1;
-  fail(denied ? 'Location is turned off for Detour' : "Couldn't find where you are",
+  fail(denied ? 'Location is turned off for Mossway' : "Couldn't find where you are",
     denied ? 'Allow location for this site in your browser settings, or choose a place to start from.' : 'Check location is on and try again, or choose a place to start from.',
     [['Choose a place', openStart], ['Try again', () => useGps()]]);
 }
@@ -312,7 +312,7 @@ async function useGps() {
 }
 $('#locbtn').onclick = async () => {
   askCompass();
-  try { await locate(); map.setView(ll(here), Math.max(map.getZoom(), 16)); } catch (e) { toast(e.code === 1 ? 'Location is turned off for Detour' : "Couldn't find where you are"); }
+  try { await locate(); map.setView(ll(here), Math.max(map.getZoom(), 16)); } catch (e) { toast(e.code === 1 ? 'Location is turned off for Mossway' : "Couldn't find where you are"); }
 };
 
 /* ---------- weather and light ---------- */
@@ -435,7 +435,7 @@ function drawCard() {
   const climb = cur.prof ? `<span>${ICON.up}${cur.prof.climb} m up</span>` : '';
   const title = cur.title ? esc(cur.title) : `A ${km(cur.len)} ${hide ? 'mystery loop' : 'loop'} from ${esc(fromLabel(cur.from))}`;
   $('#rcard').hidden = !!nav;
-  $('#rcard').innerHTML = `<h1>${title}</h1>${hide ? `<p class="rs">The route stays hidden. Detour tells you each turn as you go.</p>` : `<p class="rs"><span>${ICON.clock}${mins(cur.len)} min</span>${climb}<span style="color:var(--gink)">${ICON.leaf}${P(st.green)} paths</span><span style="color:var(--rink)">${ICON.comp}${P(st.fresh)} new</span></p>${cur.pois ? `<p class="rs dogl"><span>${ICON.paw}With ${dogName()}</span><span>${ICON.drop}${cur.pois.water.length} water</span><span>${ICON.bin}${cur.pois.bin.length} dog bins</span>${st.stiles ? `<span class="w">${st.stiles} stile${st.stiles > 1 ? 's' : ''}</span>` : ''}${st.grids ? `<span class="w">${st.grids} cattle grid${st.grids > 1 ? 's' : ''}</span>` : ''}</p>` : ''}`}<p class="sun${darkNow || darkBack ? ' warn' : ''}">${ICON.sun}${sunTxt}</p><p class="sun${w && w.warn ? ' warn' : ''}">${ICON.cloud}${esc(wxText(w))}</p>`;
+  $('#rcard').innerHTML = `<h1>${title}</h1>${hide ? `<p class="rs">The route stays hidden. Mossway tells you each turn as you go.</p>` : `<p class="rs"><span>${ICON.clock}${mins(cur.len)} min</span>${climb}<span style="color:var(--gink)">${ICON.leaf}${P(st.green)} paths</span><span style="color:var(--rink)">${ICON.comp}${P(st.fresh)} new</span></p>${cur.pois ? `<p class="rs dogl"><span>${ICON.paw}With ${dogName()}</span><span>${ICON.drop}${cur.pois.water.length} water</span><span>${ICON.bin}${cur.pois.bin.length} dog bins</span>${st.stiles ? `<span class="w">${st.stiles} stile${st.stiles > 1 ? 's' : ''}</span>` : ''}${st.grids ? `<span class="w">${st.grids} cattle grid${st.grids > 1 ? 's' : ''}</span>` : ''}</p>` : ''}`}<p class="sun${darkNow || darkBack ? ' warn' : ''}">${ICON.sun}${sunTxt}</p><p class="sun${w && w.warn ? ' warn' : ''}">${ICON.cloud}${esc(wxText(w))}</p>`;
 }
 function drawSum() {
   const st = cur.st, hide = cur.mystery && !cur.revealed, w = cur.wx, dark = cur.dark;
@@ -459,13 +459,13 @@ function drawSum() {
   <button class="opt" id="rephz">${ICON.warn}<span><b>Report a path problem</b><small>Closed, flooded, no pavement or unsafe at night</small></span></button>
   <p class="note">Map data © OpenStreetMap contributors. Weather and heights from Open-Meteo. Lighting comes from OpenStreetMap and can be wrong.</p>`;
   drawProf();
-  $('#tell').onclick = openTell; $('#savew').onclick = openSave; $('#gpxb').onclick = () => openGpx(cur.title || `Detour ${km(cur.len)} loop`, cur.path.map((i) => graph.nodes[i]), cur.from.kind === 'home' || cur.from.kind === 'gps');
+  $('#tell').onclick = openTell; $('#savew').onclick = openSave; $('#gpxb').onclick = () => openGpx(cur.title || `Mossway ${km(cur.len)} loop`, cur.path.map((i) => graph.nodes[i]), cur.from.kind === 'home' || cur.from.kind === 'gps');
   $('#rephz').onclick = openHazard;
   const g = $('#golit'); if (g) g.onclick = () => { prefs.lit = true; $('#prefs [data-p=lit]').setAttribute('aria-pressed', 'true'); plan(false); };
 }
 function dogSafety(st, w, hot, bt) {
   const ps = cur.pois, n = dogName(), items = [];
-  if (st.lead > 0.02) items.push(`${ICON.paw}<span><b>Lead on for ${P(st.lead)}</b><small>Along roads and paths signed dogs-on-leads. Detour tells you before each one.</small></span>`);
+  if (st.lead > 0.02) items.push(`${ICON.paw}<span><b>Lead on for ${P(st.lead)}</b><small>Along roads and paths signed dogs-on-leads. Mossway tells you before each one.</small></span>`);
   if (st.grids) items.push(`${ICON.warn}<span><b>${st.grids} cattle grid${st.grids > 1 ? 's' : ''}</b><small>Never let ${n} walk over one. Legs and paws get caught. Use the gate at the side.</small></span>`);
   if (st.stiles) items.push(`${ICON.warn}<span><b>${st.stiles} stile${st.stiles > 1 ? 's' : ''}</b><small>Some have a dog gate at the side. If not, you may need to lift ${n} over.</small></span>`);
   if (st.track > 0.05 || st.stiles) items.push(`${ICON.warn}<span><b>Fields may have livestock</b><small>Keep ${n} on a short lead near cows and sheep. If cattle chase you, let go of the lead and get to safety. Dogs can usually outrun cattle.</small></span>`);
@@ -544,7 +544,7 @@ map.on('click', (e) => {
 /* ---------- hazards ---------- */
 let pendingHaz = '';
 function openHazard(atHere) {
-  openSheet(`<h2>Report a path problem</h2><p class="sub">${atHere ? 'It will be pinned where you are now.' : 'Pick the problem, then tap where it is on the map.'} Detour will route around it for 30 days.</p><div id="hzopts" style="margin-top:12px">${HAZ_TYPES.map((t, i) => `<button class="opt" data-h="${i}">${ICON.warn}<span><b>${t}</b><small>${HAZ_BLOCK.has(t) ? 'Routes avoid this path completely' : 'Routes avoid it where they can'}</small></span></button>`).join('')}</div><p class="note">Reports are saved on this phone for now. Sharing them with other walkers needs accounts, which are the next step.</p>`);
+  openSheet(`<h2>Report a path problem</h2><p class="sub">${atHere ? 'It will be pinned where you are now.' : 'Pick the problem, then tap where it is on the map.'} Mossway will route around it for 30 days.</p><div id="hzopts" style="margin-top:12px">${HAZ_TYPES.map((t, i) => `<button class="opt" data-h="${i}">${ICON.warn}<span><b>${t}</b><small>${HAZ_BLOCK.has(t) ? 'Routes avoid this path completely' : 'Routes avoid it where they can'}</small></span></button>`).join('')}</div><p class="note">Reports are saved on this phone for now. Sharing them with other walkers needs accounts, which are the next step.</p>`);
   $$('#hzopts [data-h]').forEach((b) => (b.onclick = () => { pendingHaz = HAZ_TYPES[+b.dataset.h]; closeSheet(); if (atHere === true && here) addHazard(here); else startPick('hazard'); }));
 }
 function addHazard(p) {
@@ -612,14 +612,14 @@ function beginWalk(preview) {
   document.body.classList.add('walking');
   $('#controls').hidden = true; $('#walking').hidden = false; $('#sum').hidden = true; $('#rcard').hidden = true; $('#pills').hidden = true; $('#wcard').hidden = false;
   $('#voice').checked = S0().voice;
-  $('#gpsnote').textContent = preview ? 'Preview: Detour walks the route for you, quickly, so you can see how it works.' : 'Keep Detour open while you walk. Your screen stays on.';
+  $('#gpsnote').textContent = preview ? 'Preview: Mossway walks the route for you, quickly, so you can see how it works.' : 'Keep Mossway open while you walk. Your screen stays on.';
   updateGoHome(); drawSafe(); keepAwake(); drawFullbar();
   speak(preview ? 'Preview starting.' : 'Starting your walk. ' + (nav.steps[1] ? nav.steps[1].t : ''));
   window.scrollTo(0, 0); map.invalidateSize();
   if (preview) {
     nav.timer = setInterval(() => { nav.simD += Math.max(12, nav.total / 140); const p = posAt(nav.simD), q = posAt(Math.min(nav.total, nav.simD + 15)); head.gps = bearing(p, q); head.gpsT = Date.now(); onPos({ lat: p.lat, lon: p.lon, acc: 5 }, true); }, 250);
   } else {
-    nav.watch = navigator.geolocation.watchPosition((p) => onPos({ lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, heading: p.coords.heading, speed: p.coords.speed }), (e) => { $('#gpsnote').textContent = e.code === 1 ? 'Location is off, so Detour can\'t follow you. Turn it on in your browser settings.' : 'Waiting for a GPS signal…'; }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 25000 });
+    nav.watch = navigator.geolocation.watchPosition((p) => onPos({ lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, heading: p.coords.heading, speed: p.coords.speed }), (e) => { $('#gpsnote').textContent = e.code === 1 ? 'Location is off, so Mossway can\'t follow you. Turn it on in your browser settings.' : 'Waiting for a GPS signal…'; }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 25000 });
   }
   if (here && !preview) onPos(here);
   map.setView(nodeLL(cur.path[0]), 17);
@@ -646,7 +646,7 @@ function onPos(p, sim) {
   if (!nav) { drawMe(); return; }
   if (!sim) noteMove(p);
   nav.pos = p; drawMeAt(p);
-  if (!sim) $('#gpsnote').textContent = `GPS accurate to about ${Math.round(p.acc || 0)} m. Keep Detour open while you walk.`;
+  if (!sim) $('#gpsnote').textContent = `GPS accurate to about ${Math.round(p.acc || 0)} m. Keep Mossway open while you walk.`;
   const m = locateOnRoute(p), tol = Math.max(35, Math.min(p.acc || 0, 60));
   if (m.d <= tol) { nav.progress = Math.max(nav.progress, m.along); nav.off = 0; $('#offroute').hidden = true; }
   else if (!nav.preview && (p.acc || 99) < 50) { nav.off++; if (nav.off >= 3) { if ($('#offroute').hidden) speak("You're off the route."); $('#offroute').hidden = false; } }
@@ -742,8 +742,8 @@ function finishWalk(arrived) {
   cur = { ...cur, path: n.path, revealed: true };
   if (cut || !preview) plan(false); else render(false);
   drawMe();
-  if (tooShort) { openSheet(`<h2>Walk ended</h2><p class="lead">You'd only gone ${Math.round(walkedM)} m, so Detour hasn't added it to your history.</p><button class="btn go wide" data-close>OK</button>`); return; }
-  if (preview) { openSheet(`<h2>Preview finished</h2><p class="lead">That's how Detour guides you. On a real walk it follows your GPS, speaks each turn and keeps your screen on.</p><button class="btn go wide" data-close>OK</button>`); return; }
+  if (tooShort) { openSheet(`<h2>Walk ended</h2><p class="lead">You'd only gone ${Math.round(walkedM)} m, so Mossway hasn't added it to your history.</p><button class="btn go wide" data-close>OK</button>`); return; }
+  if (preview) { openSheet(`<h2>Preview finished</h2><p class="lead">That's how Mossway guides you. On a real walk it follows your GPS, speaks each turn and keeps your screen on.</p><button class="btn go wide" data-close>OK</button>`); return; }
   const fresh_ = walkedM ? fresh / walkedM : 0;
   const before = store.get('badges', []), now = X.earned(X.badgeStats({ hist, exploredM: exploredM(), streak: streak(), photos: store.get('photoCount', 0) }));
   const newB = X.BADGES.filter((b) => now.includes(b.id) && !before.includes(b.id));
@@ -754,7 +754,7 @@ function finishWalk(arrived) {
    <div class="fld">Add a photo to your diary<label class="pick"><input type="file" id="dph" accept="image/*"><span id="dphl">Choose a photo</span></label></div><p class="note" style="margin-top:-6px">It's pinned where you are now. Photos stay on this phone.</p>
    <button class="btn go wide" id="sharew">${ICON.share}Share this walk</button><p class="note">Makes a picture for stories with your walk's shape and numbers. The first and last 400 m are left off, so it doesn't show where you started.</p>
    <button class="btn wide" data-close>Close</button>`);
-  $('#sharew').onclick = () => shareWalk({ pts: n.routePts, title: cur.title || `My ${km(walkedM)} Detour`, lines: [km(walkedM), `${minsTaken} min${minsTaken === 1 ? '' : 's'} · ${Math.round(fresh_ * 100)}% new to me`] });
+  $('#sharew').onclick = () => shareWalk({ pts: n.routePts, title: cur.title || `My ${km(walkedM)} Mossway`, lines: [km(walkedM), `${minsTaken} min${minsTaken === 1 ? '' : 's'} · ${Math.round(fresh_ * 100)}% new to me`] });
   renderPicks();
   $('#dph').onchange = (e) => addPhoto(e.target.files[0], here || start0, () => { $('#dphl').textContent = 'Added. Choose another'; });
 }
@@ -762,9 +762,9 @@ async function shareWalk({ pts, title, lines }) {
   const b = $('#sharew'); if (b) { b.disabled = true; b.lastChild.textContent = 'Making your picture…'; }
   try {
     const blob = await X.shareCard({ pts: trimEnds(pts || []), title, lines, date: new Date().toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }) });
-    const file = new File([blob], 'detour-walk.png', { type: 'image/png' });
+    const file = new File([blob], 'mossway-walk.png', { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: 'My walk' });
-    else { const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = 'detour-walk.png'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); toast('Picture saved'); }
+    else { const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = 'mossway-walk.png'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); toast('Picture saved'); }
   } catch (e) { if (e && e.name !== 'AbortError') toast("Couldn't make the picture"); }
   if (b) { b.disabled = false; b.lastChild.textContent = 'Share this walk'; }
 }
@@ -795,7 +795,7 @@ async function addPhoto(file, p, done) {
 $('#start').onclick = () => { if (!cur) return; beginWalk(false); };
 $('#preview').onclick = () => { if (!cur) return; beginWalk(true); };
 $('#stop').onclick = () => {
-  openSheet(`<h2>End this walk?</h2><p>Detour will save what you've walked so far.</p><div class="row2"><button class="btn" data-close>Keep walking</button><button class="btn go" id="endw">End walk</button></div>`);
+  openSheet(`<h2>End this walk?</h2><p>Mossway will save what you've walked so far.</p><div class="row2"><button class="btn" data-close>Keep walking</button><button class="btn go" id="endw">End walk</button></div>`);
   $('#endw').onclick = () => { closeSheet(); finishWalk(false); };
 };
 /* ---------- full-screen map ---------- */
@@ -903,7 +903,7 @@ function setMode(m) {
 $('#byd').onclick = () => setMode('d'); $('#byt').onclick = () => setMode('t');
 kmEl.addEventListener('input', upd); kmEl.addEventListener('change', () => { upd(); store.set('dist', D); plan(false); });
 $$('#prefs .chip[data-p]').forEach((c) => (c.onclick = () => { const k = c.dataset.p; prefs[k] = !prefs[k]; c.setAttribute('aria-pressed', prefs[k]); store.set('prefs', prefs); plan(false); }));
-$('#mys').onclick = (e) => { mystery = !mystery; e.currentTarget.setAttribute('aria-pressed', mystery); if (cur) { cur.mystery = mystery; cur.revealed = false; render(false); } if (mystery) toast('Route hidden. Detour tells you each turn as you go'); };
+$('#mys').onclick = (e) => { mystery = !mystery; e.currentTarget.setAttribute('aria-pressed', mystery); if (cur) { cur.mystery = mystery; cur.revealed = false; render(false); } if (mystery) toast('Route hidden. Mossway tells you each turn as you go'); };
 $('#again').onclick = async () => { const had = !!cur; await plan(true); if (had && cur) toast("Here's a different route. The back arrow brings the last one back"); };
 $('#undo').onclick = () => { if (!prevRoutes.length) return; cur = prevRoutes[prevRoutes.length - 1]; prevRoutes = prevRoutes.slice(0, -1); $('#undo').hidden = !prevRoutes.length; render(true); toast('Back to your previous route'); };
 
@@ -930,7 +930,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 function offerResume() {
   const a = store.get('activeWalk', null);
   if (!a || Date.now() - a.ts > 4 * 36e5 || !a.pts || a.pts.length < 2) { store.del('activeWalk'); return false; }
-  openSheet(`<h2>Carry on your walk?</h2><p class="lead">Detour closed during a walk ${Math.max(1, Math.round((Date.now() - a.ts) / 6e4))} min ago. You'd done ${km(a.done + a.progress)}.</p><div class="row2"><button class="btn" id="rsno">End it</button><button class="btn go" id="rsgo">Carry on</button></div>`);
+  openSheet(`<h2>Carry on your walk?</h2><p class="lead">Mossway closed during a walk ${Math.max(1, Math.round((Date.now() - a.ts) / 6e4))} min ago. You'd done ${km(a.done + a.progress)}.</p><div class="row2"><button class="btn" id="rsno">End it</button><button class="btn go" id="rsgo">Carry on</button></div>`);
   $('#rsno').onclick = () => { store.del('activeWalk'); closeSheet(); useGps(); };
   $('#rsgo').onclick = async () => {
     closeSheet();
@@ -983,7 +983,7 @@ let mmap = null, mlay = null, photoUrls = [];
 async function renderMe() {
   const tot = hist.reduce((a, h) => a + h.len, 0);
   $('#mh1').textContent = walked.size ? `${km(exploredM())} of streets explored` : 'You';
-  $('#msub').textContent = walked.size ? 'Every different street and path you\'ve walked with Detour.' : 'Your walks, goals and photos. All of it is kept on this phone, not on any server.';
+  $('#msub').textContent = walked.size ? 'Every different street and path you\'ve walked with Mossway.' : 'Your walks, goals and photos. All of it is kept on this phone, not on any server.';
   if (!mmap) {
     mmap = L.map('mmap', { zoomControl: false, attributionControl: true }).setView(home ? [home.lat, home.lon] : here ? ll(here) : [54, -2.5], home || here ? 14 : 6);
     addBasemap(mmap);
@@ -1011,7 +1011,7 @@ async function renderMe() {
   const ch = $('#clrhome'); if (ch) ch.onclick = () => { home = null; store.del('home'); if (start.kind === 'home') start.kind = 'place'; renderMe(); toast('Home cleared'); };
   $('#dogbox').innerHTML = `<label class="switch"><input type="checkbox" id="dogon" role="switch"${prefs.dog ? ' checked' : ''}><span>I walk with a dog<small>Plans around cattle grids and stiles, shows water and dog bins, and warns about lead-only paths and hot pavements</small></span></label>
    <label class="fld" style="margin-top:6px">Your dog's name<input id="dogn" maxlength="24" placeholder="Optional" value="${esc(dog.name)}" autocomplete="off"></label>
-   <label class="switch"><input type="checkbox" id="dogs" role="switch"${dog.sensitive ? ' checked' : ''}><span>Feels the heat more<small>Flat-faced, older, a puppy, or thick-coated. Detour warns about heat from ${tmp(20)} instead of ${tmp(25)}</small></span></label>`;
+   <label class="switch"><input type="checkbox" id="dogs" role="switch"${dog.sensitive ? ' checked' : ''}><span>Feels the heat more<small>Flat-faced, older, a puppy, or thick-coated. Mossway warns about heat from ${tmp(20)} instead of ${tmp(25)}</small></span></label>`;
   $('#dogon').onchange = (e) => setDog(e.target.checked);
   $('#dogn').onchange = (e) => { dog = { ...dog, name: e.target.value.trim() }; store.set('dog', dog); if (cur && !nav) render(false); };
   $('#dogs').onchange = (e) => { dog = { ...dog, sensitive: e.target.checked }; store.set('dog', dog); if (cur && !nav) plan(false); };
@@ -1022,13 +1022,13 @@ async function renderMe() {
   const uset = store.get('units', 'auto');
   $('#privacy').innerHTML = `<div class="hrow" style="min-height:58px"><span style="font-weight:700">Units<small style="display:block;font-weight:400;font-size:0.765rem;color:var(--muted)">${imperial() ? 'Miles, feet and °F' : 'Kilometres, metres and °C'}</small></span><div class="seg" role="group" aria-label="Units"><button data-u="auto" aria-pressed="${uset === 'auto'}">Auto</button><button data-u="metric" aria-pressed="${uset === 'metric'}">km</button><button data-u="imperial" aria-pressed="${uset === 'imperial'}">mi</button></div></div>
    <div class="hrow" style="min-height:58px"><span style="font-weight:700">Keep walk history<small style="display:block;font-weight:400;font-size:0.765rem;color:var(--muted)">Older walks are deleted automatically</small></span><div class="seg" role="group" aria-label="Keep walk history for"><button data-k="30" aria-pressed="${s0.keep === 30}">30 days</button><button data-k="365" aria-pressed="${s0.keep === 365}">1 year</button></div></div>
-   <button class="opt" id="mydata">${ICON.file}<span><b>Download my data</b><small>Everything Detour keeps, in one file</small></span></button>
+   <button class="opt" id="mydata">${ICON.file}<span><b>Download my data</b><small>Everything Mossway keeps, in one file</small></span></button>
    <button class="opt" id="wipe">${ICON.trash}<span><b>Delete everything</b><small>Walks, photos, home, reports and settings on this phone</small></span></button>
-   <a class="opt" href="privacy.html">${ICON.shield}<span><b>Privacy notice</b><small>What Detour keeps, what it sends and your rights</small></span></a>
+   <a class="opt" href="privacy.html">${ICON.shield}<span><b>Privacy notice</b><small>What Mossway keeps, what it sends and your rights</small></span></a>
    <a class="opt" href="terms.html">${ICON.file}<span><b>Terms and safety</b><small>Routes are suggestions. Use your own judgement</small></span></a>`;
   $$('#privacy [data-u]').forEach((b) => (b.onclick = () => { store.set('units', b.dataset.u); if (mode === 'd') distSlider(); upd(); renderMe(); if (cur && !nav) render(false); }));
   $$('#privacy [data-k]').forEach((b) => (b.onclick = () => { settings = { ...S0(), keep: +b.dataset.k }; store.set('settings', settings); applyRetention(); store.set('history', hist); renderMe(); }));
-  $('#mydata').onclick = () => { S.download('detour-data.json', JSON.stringify({ exported: new Date().toISOString(), settings: S0(), home, history: hist, savedWalks: saved.map(({ name, t, len, pts }) => ({ name, saved: new Date(t).toISOString(), metres: Math.round(len), points: pts })), streetsWalked: walked.size, pathReports: hazards, weeklyGoal: goal, weeks, dog, photos: ph.map((p) => ({ taken: new Date(p.t).toISOString(), lat: p.lat, lon: p.lon })) }, null, 2), 'application/json'); toast('Downloaded'); };
+  $('#mydata').onclick = () => { S.download('mossway-data.json', JSON.stringify({ exported: new Date().toISOString(), settings: S0(), home, history: hist, savedWalks: saved.map(({ name, t, len, pts }) => ({ name, saved: new Date(t).toISOString(), metres: Math.round(len), points: pts })), streetsWalked: walked.size, pathReports: hazards, weeklyGoal: goal, weeks, dog, photos: ph.map((p) => ({ taken: new Date(p.t).toISOString(), lat: p.lat, lon: p.lon })) }, null, 2), 'application/json'); toast('Downloaded'); };
   $('#wipe').onclick = () => {
     openSheet(`<h2>Delete everything?</h2><p>This removes your walks, photos, home, saved walks, reports and settings from this phone. It can't be undone.</p><div class="row2"><button class="btn" data-close>Cancel</button><button class="btn danger" id="wipey">Delete everything</button></div>`);
     $('#wipey').onclick = async () => { S.store.keys().forEach((k) => localStorage.removeItem(k)); try { await S.photos.clear(); } catch {} await S.areas.clear(); location.reload(); };
@@ -1045,7 +1045,7 @@ function openTips() {
    <li>${ICON.share}<span><b>Tell someone</b><small>Send your route and the time you'll be back before you set off.</small></span></li>
    <li>${ICON.home}<span><b>Turn back early</b><small>Tap Head home now at any point for the quickest way back, on lit streets as far as the map knows.</small></span></li>
    <li>${ICON.sun}<span><b>Check the light</b><small>Leave time to finish before sunset, or switch on Well-lit.</small></span></li>
-   <li>${ICON.cloud}<span><b>Check the weather</b><small>Detour flags ice, heavy rain and strong wind. Footpaths and bridges ice over first.</small></span></li>
+   <li>${ICON.cloud}<span><b>Check the weather</b><small>Mossway flags ice, heavy rain and strong wind. Footpaths and bridges ice over first.</small></span></li>
    <li>${ICON.warn}<span><b>Trust what you see</b><small>The map can be out of date. If a path looks closed, flooded or unsafe, turn back and report it.</small></span></li>
    <li>${ICON.phone}<span><b>Keep your phone charged</b><small>GPS and a lit screen use battery. Carry a power bank on longer walks.</small></span></li>
    <li>${ICON.cross}<span><b>In an emergency</b><small>Call ${em().n}. Near the coast or water, ask for the ${em().water}.</small></span></li></ul>
@@ -1075,8 +1075,8 @@ function onboard() {
   openSheet(`<h2>Before your first walk</h2><ul class="pl-list">
    <li>${ICON.shield}<span><b>Routes are suggestions</b><small>Maps can be out of date. Follow signs and closures, and use your own judgement near water and roads.</small></span></li>
    <li>${ICON.home}<span><b>Head home any time</b><small>During a walk, one tap finds the quickest way back, sticking to lit streets as far as the map knows.</small></span></li>
-   <li>${ICON.sun}<span><b>Light and weather</b><small>Detour checks sunset, ice, rain and wind, and sticks to lit streets after dark.</small></span></li>
-   <li>${ICON.pin}<span><b>Your walks stay on this phone</b><small>Detour has no accounts and no servers of its own. To draw maps and check the weather, it sends an approximate location to the map and weather services. <a href="privacy.html">Privacy notice</a></small></span></li></ul>
+   <li>${ICON.sun}<span><b>Light and weather</b><small>Mossway checks sunset, ice, rain and wind, and sticks to lit streets after dark.</small></span></li>
+   <li>${ICON.pin}<span><b>Your walks stay on this phone</b><small>Mossway has no accounts and no servers of its own. To draw maps and check the weather, it sends an approximate location to the map and weather services. <a href="privacy.html">Privacy notice</a></small></span></li></ul>
    <button class="btn go wide" id="obloc">${ICON.cross}Use my location</button><button class="btn wide" id="obplace" style="margin-top:10px">Choose a place instead</button>`, { closable: false });
   const done = () => { settings = S0(); store.set('settings', settings); closeSheet(); };
   $('#obloc').onclick = () => { done(); useGps(); };

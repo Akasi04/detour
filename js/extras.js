@@ -89,7 +89,7 @@ export async function shareCard({ pts, title, lines, date }) {
     x.strokeStyle = '#5aa9ff'; x.lineWidth = 14; x.stroke();
   }
   x.fillStyle = '#ffffff'; x.textAlign = 'left';
-  x.font = F(900, 64); x.fillText('Detour', 110, 190);
+  x.font = F(900, 64); x.fillText('Mossway', 110, 190);
   x.font = F(600, 38); x.globalAlpha = 0.8; x.fillText(date, 110, 250); x.globalAlpha = 1;
   x.font = F(800, 58); wrap(x, title, 110, 1300, W - 220, 70);
   x.font = F(900, 120); x.fillText(lines[0], 110, 1500);

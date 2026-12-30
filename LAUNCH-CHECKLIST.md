@@ -1,6 +1,6 @@
 # Launch checklist: UK, Canada and the US
 
-What's already built into Detour, and what still needs a person (and, before a public launch, a lawyer). This is a practical checklist, not legal advice.
+What's already built into Mossway, and what still needs a person (and, before a public launch, a lawyer). This is a practical checklist, not legal advice.
 
 ## Already done in the app
 
@@ -17,9 +17,9 @@ What's already built into Detour, and what still needs a person (and, before a p
 ## Needs you before a public launch
 
 1. **Fill in the placeholders** in `privacy.html` and `terms.html`: your name or company, a postal address, a contact email (use a dedicated one, not a personal address), the date, and which country's law governs the terms.
-2. **Decide who runs Detour.** A sole trader or a limited company. A company limits your personal liability, which matters for a safety-related app.
+2. **Decide who runs Mossway.** A sole trader or a limited company. A company limits your personal liability, which matters for a safety-related app.
 3. **UK ICO data protection fee.** Probably not needed while the app collects nothing on a server, but check the ICO's self-assessment at ico.org.uk. You will need it once accounts or community features arrive.
-4. **Weather service licence.** Open-Meteo's free plan is for non-commercial use only. If Detour makes money (ads, subscriptions, a paid app), switch to their commercial plan.
+4. **Weather service licence.** Open-Meteo's free plan is for non-commercial use only. If Mossway makes money (ads, subscriptions, a paid app), switch to their commercial plan.
 5. **Map and search fair use.** OpenFreeMap, the Overpass servers and Nominatim are free services with fair-use rules. At thousands of users, pay for, or host, your own map data, search and tiles.
 6. **Insurance.** Consider public liability or professional indemnity insurance, because people follow the routes.
 7. **App stores** (if you package it later): Apple and Google both require a privacy policy link and a privacy "nutrition label". "Data not collected" is accurate today.
@@ -33,7 +33,7 @@ What's already built into Detour, and what still needs a person (and, before a p
 
 ## The 20-point "don't get sued" check
 
-| # | Item | Status in Detour |
+| # | Item | Status in Mossway |
 |---|---|---|
 | 1 | Privacy policy | Done: `privacy.html` (fill in the placeholders) |
 | 2 | Terms of service | Done: `terms.html` (fill in the placeholders) |
@@ -52,6 +52,6 @@ What's already built into Detour, and what still needs a person (and, before a p
 | 15 | Keyboard navigation | Done: everything reachable by keyboard, visible focus, popups keep focus inside and return it on close |
 | 16 | Business details | Placeholders in the app's About section, privacy notice and terms: add your name or company, address and contact email |
 | 17 | Age consent for kids' data | Not needed while no data is collected; terms say under-13s should use it with a parent. Needed if accounts arrive |
-| 18 | Unsubscribe link in emails | Not applicable: Detour sends no emails. Needed (PECR, CASL, CAN-SPAM) if you ever do |
+| 18 | Unsubscribe link in emails | Not applicable: Mossway sends no emails. Needed (PECR, CASL, CAN-SPAM) if you ever do |
 | 19 | Licensed fonts and images | Checked: Nunito (OFL), Leaflet (BSD-2), MapLibre (BSD-3), map data (ODbL) and tiles (CC BY) are credited; icons are original |
 | 20 | Data deletion requests | Done: Delete everything in the app, plus a contact route in the privacy notice |

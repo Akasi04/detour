@@ -1,6 +1,6 @@
-# Detour
+# Mossway
 
-Fresh loop walks from wherever you are, on real streets and footpaths, with safety built in. Detour is a web app: you open it in your phone's browser and add it to your home screen, and from then on it behaves like an app.
+Fresh loop walks from wherever you are, on real streets and footpaths, with safety built in. Mossway is a web app: you open it in your phone's browser and add it to your home screen, and from then on it behaves like an app.
 
 ## What it does
 
@@ -20,7 +20,7 @@ Everything stays on the phone. Nothing about you is uploaded.
 ## Good to know
 
 - **Lighting data.** Street lighting comes from OpenStreetMap. Town streets with no lighting information count as lit; footpaths with no lighting information count as unlit. It can be wrong, so the app says so.
-- **Walking with the screen off.** Phone browsers pause GPS when the screen is locked, so Detour keeps the screen on during a walk. A future native app could track you with the screen off.
+- **Walking with the screen off.** Phone browsers pause GPS when the screen is locked, so Mossway keeps the screen on during a walk. A future native app could track you with the screen off.
 - **Free services and their limits.** The map itself comes from OpenFreeMap (free, no key, styled in the app to look like Apple Maps), map data and search from OpenStreetMap's free servers (Overpass and Nominatim), and weather and heights from Open-Meteo. They're fine for you and some friends. Before releasing it to the public you'd need to pay for, or run, your own map, search and weather services, because the free ones have fair-use limits and Open-Meteo's free plan is for non-commercial use only.
 - **Not in this version yet.** Group walks, comments, shared walks, a shared heatmap and live location sharing all need accounts and a server. They're the next step.
 
