@@ -163,6 +163,8 @@ function drawOn() {
     });
   });
 }
+// iPhone Safari only shows a button's pressed state (:active) if the page listens for touches.
+document.addEventListener('touchstart', () => {}, { passive: true });
 // Segmented switches: a thumb slides under the chosen option and springs into place.
 const segRO = new ResizeObserver((es) => es.forEach((e) => placeThumb(e.target, true)));
 function placeThumb(seg, instant) {

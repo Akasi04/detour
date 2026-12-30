@@ -316,3 +316,13 @@ h1,h2,h3{font-weight:800}
 .seg button{position:relative}
 .seg.seg-on button:active{transform:scale(.94)}
 @media (prefers-reduced-motion:reduce){.seg::before{transition:none}}
+/* every button: squishes in on touch, springs back with a little bounce on release */
+:root{--bounce:cubic-bezier(.3,2,.5,1)}
+button,.btn,a.btn,.chip,.opt,.item,.mapbtn,.sq,.from{transition:transform .5s var(--bounce),background-color .25s ease,color .25s ease,box-shadow .25s ease,opacity .2s ease}
+button:active,a.btn:active,.chip:active,.mapbtn:active,.sq:active{transform:scale(.92);transition:transform .09s ease-out,background-color .25s ease,color .25s ease}
+.btn.wide:active,.opt:active,.from:active,.handle:active,.fbgrip:active,.item:active{transform:scale(.97);transition:transform .09s ease-out}
+/* bottom tab bar: the highlight springs across and the chosen icon bounces */
+.tabs::before{transition:transform .6s cubic-bezier(.3,1.45,.4,1)}
+.tabs [aria-current] .ic{animation:tabPop .55s var(--spring)}
+@keyframes tabPop{0%{transform:scale(.75) translateY(3px)}55%{transform:scale(1.18) translateY(-3px)}100%{transform:none}}
+.tabs button:active{transform:scale(.9)}
