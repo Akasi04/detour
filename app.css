@@ -326,3 +326,46 @@ button:active,a.btn:active,.chip:active,.mapbtn:active,.sq:active{transform:scal
 .tabs [aria-current] .ic{animation:tabPop .55s var(--spring)}
 @keyframes tabPop{0%{transform:scale(.75) translateY(3px)}55%{transform:scale(1.18) translateY(-3px)}100%{transform:none}}
 .tabs button:active{transform:scale(.9)}
+
+/* ---------- splash and welcome: flowing layered waves in forest greens ---------- */
+.waves{position:absolute;inset:0;width:100%;height:100%;display:block}
+.waves .w1,.waves .w2,.waves .w3{transform-box:view-box;transform-origin:center}
+.splash{position:fixed;inset:0;z-index:2000;pointer-events:none;overflow:hidden;background:#0c2b1d}
+.splash .waves .w1,.splash .waves .w2,.splash .waves .w3{animation:waveIn 1s var(--glide) both}
+.splash .waves .w2{animation-delay:.08s}.splash .waves .w3{animation-delay:.16s}
+@keyframes waveIn{from{transform:translateY(120px) scaleY(1.4);opacity:0}}
+.splash-mark{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:12px;color:#fff;animation:markIn .7s var(--spring) both}
+.splash-mark .logo{width:54px;height:54px;border-radius:18px;background:rgb(255 255 255/.16)}.splash-mark .logo svg{width:34px;height:34px}
+.splash-mark b{font-size:2rem;font-weight:900;letter-spacing:-.01em}
+@keyframes markIn{from{opacity:0;transform:translate(-50%,-50%) scale(.8)}}
+.splash.lift{animation:lift .7s cubic-bezier(.6,0,.2,1) forwards}
+@keyframes lift{to{transform:translateY(-100%)}}
+.splash.fade{transition:opacity .25s;opacity:0}
+.welcoming .tabs{display:none}
+.welcome{position:fixed;inset:0;z-index:1500;overflow:auto;background:var(--bg);display:flex;flex-direction:column}
+.wel-head{position:relative;flex:none;height:clamp(300px,48vh,440px);overflow:hidden;color:#fff}
+.wel-head .waves .w1{animation:drift 9s ease-in-out infinite alternate}
+.wel-head .waves .w2{animation:drift 7s ease-in-out infinite alternate-reverse}
+.wel-head .waves .w3{animation:drift 11s ease-in-out infinite alternate}
+@keyframes drift{from{transform:translateX(-14px) translateY(4px)}to{transform:translateX(14px) translateY(-6px)}}
+.wel-brand{position:absolute;top:calc(18px + env(safe-area-inset-top,0px));left:22px;display:flex;align-items:center;gap:10px;font-size:1.2rem}
+.wel-brand .logo{background:rgb(255 255 255/.16)}
+.wel-title{position:absolute;left:22px;right:22px;bottom:64px}
+.wel-title h1{font-size:2.3rem;font-weight:700;line-height:1.05;letter-spacing:-.02em;color:#fff}
+.wel-title p{margin:8px 0 0;font-size:.95rem;opacity:.88}
+.wel-body{position:relative;flex:1;margin-top:-34px;border-radius:32px 32px 0 0;background:var(--panel);padding:10px 20px calc(24px + env(safe-area-inset-bottom,0px));box-shadow:0 -8px 24px rgb(8 19 14/.18)}
+.welcome:not([hidden]) .wel-title,.welcome:not([hidden]) .wel-body{animation:welIn .6s var(--spring) both}
+.welcome:not([hidden]) .wel-body{animation-delay:.12s}
+@keyframes welIn{from{opacity:0;transform:translateY(26px)}}
+.welcome.out{animation:welOut .42s var(--glide) forwards}
+@keyframes welOut{to{opacity:0;transform:translateY(-24px)}}
+@media (prefers-reduced-motion:reduce){.splash *,.wel-head .waves *{animation:none!important}}
+@media (orientation:landscape) and (max-height:540px){.welcome{flex-direction:row}.wel-head{height:auto;flex:1}.wel-body{margin:0;border-radius:0;overflow:auto;flex:0 0 min(420px,48vw)}}
+/* welcome header: words on deep green at the top, waves flowing underneath */
+.wel-head{height:clamp(340px,50vh,460px);background:linear-gradient(160deg,#0c2b1d,#15402b)}
+.wel-head .waves{top:auto;bottom:0;height:52%}
+.wel-head .waves .w0{display:none}
+.wel-title{top:calc(76px + env(safe-area-inset-top,0px));bottom:auto}
+.wel-title h1,.wel-title p{text-shadow:0 1px 14px rgb(0 0 0/.35)}
+.wel-cta{position:sticky;bottom:0;margin:0 -20px;padding:22px 20px calc(10px + env(safe-area-inset-bottom,0px));background:linear-gradient(to bottom,transparent,var(--panel) 26px)}
+.wel-body{padding-bottom:0}

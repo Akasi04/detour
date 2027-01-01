@@ -1093,15 +1093,31 @@ new ResizeObserver(() => { map.invalidateSize(); if (cur && !nav) drawProf(); })
 
 /* ---------- first run ---------- */
 function onboard() {
-  openSheet(`<h2>Before your first walk</h2><ul class="pl-list">
+  // A full-screen welcome with a flowing wave header, instead of a popup.
+  const w = $('#welcome');
+  $('#welbody').innerHTML = `<ul class="pl-list">
    <li>${ICON.shield}<span><b>Routes are suggestions</b><small>Maps can be out of date. Follow signs and closures, and use your own judgement near water and roads.</small></span></li>
    <li>${ICON.home}<span><b>Head home any time</b><small>During a walk, one tap finds the quickest way back, sticking to lit streets as far as the map knows.</small></span></li>
    <li>${ICON.sun}<span><b>Light and weather</b><small>Mossway checks sunset, ice, rain and wind, and sticks to lit streets after dark.</small></span></li>
    <li>${ICON.pin}<span><b>Your walks stay on this phone</b><small>Mossway has no accounts and no servers of its own. To draw maps and check the weather, it sends an approximate location to the map and weather services. <a href="privacy.html">Privacy notice</a></small></span></li></ul>
-   <button class="btn go wide" id="obloc">${ICON.cross}Use my location</button><button class="btn wide" id="obplace" style="margin-top:10px">Choose a place instead</button>`, { closable: false });
-  const done = () => { settings = S0(); store.set('settings', settings); closeSheet(); };
+   <div class="wel-cta"><button class="btn go wide" id="obloc">${ICON.cross}Use my location</button><button class="btn wide" id="obplace" style="margin-top:10px">Choose a place instead</button>
+   <p class="note" style="text-align:center;margin-bottom:0">By continuing you agree to the <a href="terms.html">terms and safety notes</a>.</p></div>`;
+  w.hidden = false; document.body.classList.add('welcoming');
+  requestAnimationFrame(() => { const b = $('#obloc'); try { b.focus({ preventScroll: true }); } catch {} });
+  const done = () => {
+    settings = S0(); store.set('settings', settings);
+    if (calm()) { w.hidden = true; document.body.classList.remove('welcoming'); return; }
+    w.classList.add('out'); setTimeout(() => { w.hidden = true; w.classList.remove('out'); document.body.classList.remove('welcoming'); }, 420);
+  };
   $('#obloc').onclick = () => { done(); useGps(); };
   $('#obplace').onclick = () => { done(); openStart(); };
+}
+// Splash: the logo on deep green while the app wakes up, then it lifts away. Never holds the app up.
+function splashAway() {
+  const sp = $('#splash'); if (!sp) return;
+  const gone = () => sp.remove();
+  if (calm()) { sp.classList.add('fade'); setTimeout(gone, 260); return; }
+  setTimeout(() => { sp.classList.add('lift'); setTimeout(gone, 700); }, 650);
 }
 
 /* ---------- offline and back online ---------- */
@@ -1121,6 +1137,7 @@ window.detour = { route: () => (cur && graph ? cur.path.map((i) => ({ lat: graph
   $$('#prefs .chip[data-p]').forEach((c) => c.setAttribute('aria-pressed', prefs[c.dataset.p]));
   const sd = store.get('dist', null); if (sd) D = sd; distSlider();
   applyRetention(); upd(); renderVias(); renderPicks(); drawWalked(); drawHazards(); netState();
+  splashAway();
   if (!settings) onboard();
   else if (offerResume()) { /* waiting for an answer */ }
   else if (home) setStart({ kind: 'home', name: 'Home', lat: home.lat, lon: home.lon });
